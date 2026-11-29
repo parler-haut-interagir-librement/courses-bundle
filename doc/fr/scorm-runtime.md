@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=476c7384291d091fdf0a34064406d3b786428e5bbdf1510377012357876ba596 -->
+<!-- phil-dev source-sha256=bfae2edc2c375369292aab1c401faadf39ab91c6969656f9fb1a9bb86281fcbb -->
 # Environnement d'exécution SCORM
 
 Une activité SCORM s'exécute dans la plateforme : son contenu trouve l'API d'exécution de sa version, signale où en est
@@ -25,8 +25,9 @@ activity page (application origin)            frame (content origin)            
 2. Le contrôleur encadre `<content base URL>/_phil/scorm/frame.html`, le cadre de l'environnement d'exécution, servi sur
    l'origine du contenu. Quand le cadre dit qu'il est prêt, le contrôleur lui remet l'état — par `postMessage()`, à
    l'origine du contenu seulement.
-3. Le cadre place l'API de la version sur sa fenêtre, puis encadre le SCO, sur la même origine : le SCO trouve l'API
-   dans sa fenêtre parente, comme SCORM le demande. Le cadre n'accepte que les messages de l'origine de l'application,
+3. Le cadre place l'API de la version sur sa fenêtre, puis encadre le SCO, sur la même origine, à l'adresse signée pour
+   la tentative — voir [Sécurité](security.md#les-adresses-signées) : le SCO trouve l'API dans sa fenêtre parente,
+   comme SCORM le demande. Le cadre n'accepte que les messages de l'origine de l'application,
    que nomme `phil_courses.content.application_origin`, et seule l'origine de l'application peut l'encadrer.
 4. Chaque appel reçoit tout de suite une réponse tirée des valeurs que conserve le cadre, avec le code d'erreur de la
    version. Chaque valeur que le contenu écrit est remise au contrôleur ; `LMSCommit()` ou `Commit()` les envoie au point
@@ -58,7 +59,7 @@ conserve rien.
 | `400` | Le corps n'est pas un tel objet |
 | `403` | Le jeton CSRF ou le jeton de tentative est refusé : inconnu, falsifié, expiré, ou celui d'un autre apprenant |
 | `409` | La session est terminée : elle a pris fin, ou un lancement plus récent en a ouvert une nouvelle ; ou sa tentative a pris fin, et ne s'ouvre plus qu'en révision |
-| `413` | Le corps dépasse 2 Mio |
+| `413` | Le corps dépasse 2 Mio, lu jusqu'à un octet au-delà et pas plus loin |
 
 Le jeton de tentative nomme la tentative, la session et le moment où il expire, signés par un HMAC sous une clé
 dérivée de `phil_courses.scorm.secret` par HKDF-SHA256 pour cet usage seul (`ScormTokens::USAGE`) ; il tient `phil_courses.scorm.token_ttl` secondes après la dernière validation, quatre

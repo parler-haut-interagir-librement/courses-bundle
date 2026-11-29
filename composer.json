@@ -47,6 +47,7 @@
     "require-dev": {
         "ext-intl": "*",
         "ext-pdo": "*",
+        "ext-uri": "*",
         "ext-zip": "*",
         "doctrine/doctrine-bundle": "^3.4",
         "doctrine/orm": "^3.8",
@@ -60,7 +61,7 @@
         "phil/reporting-bundle": "^0.2@dev",
         "phil/safe-http": "^0.2@dev",
         "phil/slug": "^0.1@dev",
-        "phil/ux-kit": "^0.6@dev",
+        "phil/ux-kit": "^0.7@dev",
         "phpunit/phpunit": "^13.4",
         "psr/log": "^3.0",
         "symfony/browser-kit": "^8.2",
@@ -120,7 +121,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.3.x-dev"
+            "dev-main": "0.4.x-dev"
         }
     }
 }

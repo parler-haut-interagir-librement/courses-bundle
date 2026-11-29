@@ -23,8 +23,9 @@ activity page (application origin)            frame (content origin)            
 2. The controller frames `<content base URL>/_phil/scorm/frame.html`, the frame of the run time, served on the content
    origin. Once the frame says it is ready, the controller hands it the state — by `postMessage()`, to the content
    origin alone.
-3. The frame puts the API of the version on its window, then frames the SCO, on the same origin: the SCO finds the API
-   in its parent window, as SCORM asks. The frame accepts messages from the application's origin alone, which
+3. The frame puts the API of the version on its window, then frames the SCO, on the same origin, at the address signed
+   for the attempt — see [Security](security.md#the-signed-addresses): the SCO finds the API in its parent window, as
+   SCORM asks. The frame accepts messages from the application's origin alone, which
    `phil_courses.content.application_origin` names, and only the application's origin may frame it.
 4. Each call answers at once from the values the frame keeps, with the error code of the version. Each value the
    content writes is handed to the controller; `LMSCommit()` or `Commit()` sends them to the commit endpoint, in the
@@ -55,7 +56,7 @@ nothing.
 | `400` | The body is not such an object |
 | `403` | The CSRF token or the attempt token is refused: unknown, forged, expired, or another learner's |
 | `409` | The session is over: it ended, or a later launch opened a newer one; or its attempt ended, and opens for review only |
-| `413` | The body is larger than 2 MiB |
+| `413` | The body is larger than 2 MiB, read to one byte past it and no further |
 
 The attempt token names the attempt, the session and the moment it expires, signed by an HMAC under a key
 derived from `phil_courses.scorm.secret` by HKDF-SHA256 for that usage alone (`ScormTokens::USAGE`); it holds `phil_courses.scorm.token_ttl` seconds after the last commit, four hours by

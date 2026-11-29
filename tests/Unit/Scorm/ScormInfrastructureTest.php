@@ -98,7 +98,7 @@ final class ScormInfrastructureTest extends TestCase
 
     public function testTheFrameIsServedOnTheContentOriginOnly(): void
     {
-        $frame = new ScormFrameController(new ContentUrls('https://content.example.org/content'), 'https://www.example.org');
+        $frame = new ScormFrameController(Store::contentUrls('https://content.example.org/content'), 'https://www.example.org');
         $page = $frame->serve(Request::create('https://content.example.org/content/_phil/scorm/frame.html'), 'frame.html');
 
         self::assertStringContainsString('<html lang="en" data-parent="https://www.example.org">', (string) $page->getContent());
@@ -112,14 +112,14 @@ final class ScormInfrastructureTest extends TestCase
             self::assertStringEqualsFile(\dirname(__DIR__, 3).'/assets/src/'.$script, (string) $response->getContent());
         }
 
-        self::assertSame('https://content.example.org/content/_phil/scorm/frame.html', new ContentUrls('https://content.example.org/content/')->runtime('frame.html'));
+        self::assertSame('https://content.example.org/content/_phil/scorm/frame.html', Store::contentUrls('https://content.example.org/content/')->runtime('frame.html'));
 
         foreach ([
             [$frame, 'https://www.example.org/content/_phil/scorm/frame.html', 'frame.html'],
             [$frame, 'https://content.example.org/content/_phil/scorm/other.js', 'other.js'],
-            [new ScormFrameController(new ContentUrls('https://content.example.org'), 'https://www.example.org', '/nowhere'), 'https://content.example.org/_phil/scorm/lib/cmi.js', 'lib/cmi.js'],
-            [new ScormFrameController(new ContentUrls('https://content.example.org'), null), 'https://content.example.org/_phil/scorm/frame.html', 'frame.html'],
-            [new ScormFrameController(new ContentUrls(null), 'https://www.example.org'), 'https://content.example.org/_phil/scorm/frame.html', 'frame.html'],
+            [new ScormFrameController(Store::contentUrls('https://content.example.org'), 'https://www.example.org', '/nowhere'), 'https://content.example.org/_phil/scorm/lib/cmi.js', 'lib/cmi.js'],
+            [new ScormFrameController(Store::contentUrls('https://content.example.org'), null), 'https://content.example.org/_phil/scorm/frame.html', 'frame.html'],
+            [new ScormFrameController(Store::contentUrls(null), 'https://www.example.org'), 'https://content.example.org/_phil/scorm/frame.html', 'frame.html'],
         ] as [$controller, $url, $file]) {
             try {
                 $controller->serve(Request::create($url), $file);
@@ -132,7 +132,7 @@ final class ScormInfrastructureTest extends TestCase
 
     public function testTheParentOriginIsEscapedInTheFramePage(): void
     {
-        $frame = new ScormFrameController(new ContentUrls('https://content.example.org'), 'https://www.example.org"><b>');
+        $frame = new ScormFrameController(Store::contentUrls('https://content.example.org'), 'https://www.example.org"><b>');
         $page = (string) $frame->serve(Request::create('https://content.example.org/_phil/scorm/frame.html'), 'frame.html')->getContent();
 
         self::assertStringContainsString('data-parent="https://www.example.org&quot;&gt;&lt;b&gt;"', $page);
@@ -182,6 +182,28 @@ final class ScormInfrastructureTest extends TestCase
         $payload = ScormCommitPayload::fromJson($json);
 
         self::assertSame($expected, $payload instanceof ScormCommitPayload ? [$payload->token, $payload->csrf, $payload->values, $payload->finish] : null);
+    }
+
+    public function testACommitWithoutContentLengthIsReadToOneBytePastTheLimitAndNoFurther(): void
+    {
+        $store = new Store();
+        $learner = new class implements CurrentLearner {
+            #[Override]
+            public function current(): ?LearnerId
+            {
+                return null;
+            }
+        };
+        $controller = new ScormController($store->scorm, new CourseRequest(self::createStub(CsrfTokenManagerInterface::class)), $learner);
+        $stream = fopen('php://temp', 'r+');
+        self::assertIsResource($stream);
+        fwrite($stream, str_repeat(' ', ScormController::MAX_BYTES + 4096));
+        rewind($stream);
+        $request = Request::create('/courses/scorm/commit', 'POST', content: $stream);
+        $request->headers->remove('Content-Length');
+
+        self::assertSame(413, $controller->commit($request)->getStatusCode());
+        self::assertSame(ScormController::MAX_BYTES + 1, ftell($stream));
     }
 
     public function testTheEndpointRefusesWhatItCannotRead(): void
