@@ -4,6 +4,38 @@ All notable changes to `phil/courses-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.6.0-alpha - 2026-12-01
+
+### Changed
+
+- The development requirements accept `phil/notifications-bundle` 0.5 and `phil/reporting-bundle` 0.3, the minor
+  versions of their main branches and no earlier one, so that the package installs on its own beside those bundles.
+- The development requirements accept `phil/privacy-bundle` 0.4, the minor version of its main branch and no earlier
+  one, so that the package installs on its own beside that bundle.
+- Requires `symfony/serializer`, `symfony/property-access` and `symfony/property-info` 8.2: the pages of the catalogues
+  read their query string with `#[MapQueryString]`, and need the Serializer of FrameworkBundle, on whenever
+  `symfony/serializer` is installed.
+- The page of a catalogue reads its query string into `Infrastructure\Http\CatalogueQueryString` with
+  `#[MapQueryString]` and `skip_invalid_attributes`, then `CatalogueQuery::of()`: a value of the wrong type or not one
+  of the values still reads as the default, and a page above 1 000 now reads as the 1 000th instead of the first.
+- The schedule `phil_courses_training` is stateful by default: the bundle prepends `stateful: true` and
+  `process_only_last_missed_run: true` to `scheduler.schedules.phil_courses_training` of Symfony 8.2, so that a worker
+  that restarts resumes where the last one stopped, sends a missed run once, and runs under the lock
+  `scheduler_phil_courses_training` of `lock.factory` when that service exists. The application's own
+  `scheduler.schedules.phil_courses_training` passes over these options; the doc says how to share the pool and the lock
+  between hosts.
+
+### Removed
+
+- `CatalogueQuery::fromQuery()`, whose reading of the query string `CatalogueQueryString` does.
+
+### Security
+
+- Requires `phil/elearning-packages` 0.2.2-alpha, which no longer accepts the vulnerable versions of its own
+  dependencies; earlier versions are no longer accepted.
+- Requires `phil/url` 0.1.2-alpha, which reads a path as a browser opens it, so that `..` and its encodings no longer
+  get past an allowed prefix; earlier versions are no longer accepted.
+
 ## 0.5.0-alpha - 2026-11-29
 
 ### Security
