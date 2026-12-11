@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=db2b1cdfacbd348abdccab42f26d3e9954a81e63fafe4111e98617f52bf830df -->
+<!-- phil-dev source-sha256=da062aeb3541697ed49b58b8df7948d036f21e4491d01ff88ee57ab3411dda0c -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -7,9 +7,28 @@ Tous les changements notables de `phil/courses-bundle` sont consignés dans ce f
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
 
-## Non publié
+## 0.7.0-alpha - 2026-12-11
 
-La prochaine version est la 0.6.1-alpha.
+### Sécurité
+
+- Exige Symfony UX 3.9 (`symfony/ux-twig-component`), pour son durcissement des requêtes auxquelles les composants
+  répondent ; les versions antérieures ne sont plus acceptées.
+
+### Ajouté
+
+- `AssignmentRepository::replaceObligation()` enregistre une obligation seulement si sa ligne porte encore le cycle et
+  les rappels avec lesquels elle a été lue, et dit si elle l'a fait. Une implémentation propre à l'application l'ajoute.
+
+### Modifié
+
+- Une exécution de la formation obligatoire note chaque rappel et chaque renouvellement par `replaceObligation()` avant
+  d'envoyer quoi que ce soit : quand deux exécutions agissent sur la même obligation en même temps — deux *workers* sans
+  verrou partagé, une exécution que Messenger livre de nouveau —, seule celle dont l'écriture aboutit envoie le rappel,
+  avertit la personne qui a assigné le cours, distribue `ObligationOverdue` ou `ObligationRenewed`, et renouvelle
+  l'inscription. L'inscription est renouvelée après l'enregistrement de l'obligation, et non plus avant.
+- Accepte `phil/safe-http` 0.4, la version mineure qu'ouvre sa branche principale, en plus de la 0.3.
+
+## 0.6.1-alpha - 2026-12-08
 
 ### Modifié
 
@@ -162,10 +181,10 @@ La prochaine version est la 0.6.1-alpha.
 
 ## 0.3.0-alpha - 2026-11-24
 
-Les paquets xAPI sont importés par le lecteur de phil/elearning-packages, les cours
-se suivent dans des parcours d'apprentissage, et une même formation donnée en plusieurs langues forme un groupe de
-cours équivalents. Une version mineure et non un correctif : cinq tables sont ajoutées, et `Completions` répond
-l'achèvement d'un cours équivalent et reçoit `Equivalences` comme deuxième argument.
+Les paquets xAPI sont importés par le lecteur de phil/elearning-packages, les cours se suivent dans des parcours
+d'apprentissage, et une même formation donnée en plusieurs langues forme un groupe de cours équivalents. Une version
+mineure et non un correctif : cinq tables sont ajoutées, et `Completions` répond l'achèvement d'un cours équivalent et
+reçoit `Equivalences` comme deuxième argument.
 
 ### Ajouté
 

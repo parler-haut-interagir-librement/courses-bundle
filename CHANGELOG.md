@@ -6,6 +6,27 @@ All notable changes to `phil/courses-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.7.0-alpha - 2026-12-11
+
+### Security
+
+- Requires Symfony UX 3.9 (`symfony/ux-twig-component`), for its hardening of the requests the components answer;
+  earlier versions are no longer accepted.
+
+### Added
+
+- `AssignmentRepository::replaceObligation()` saves an obligation only while its row still holds the cycle and the
+  reminders it was read with, and says whether it did. An implementation of the application's own adds it.
+
+### Changed
+
+- A run of the mandatory training notes each reminder and each renewal by `replaceObligation()` before it sends
+  anything: when two runs act on the same obligation at once — two workers without a shared lock, a run Messenger
+  delivers again —, only the one whose write lands sends the reminder, tells who assigned the course, dispatches
+  `ObligationOverdue` or `ObligationRenewed`, and renews the enrollment. The enrollment is renewed after the obligation
+  is saved, no longer before.
+- Accepts `phil/safe-http` 0.4, the minor version its main branch opens, as well as 0.3.
+
 ## 0.6.1-alpha - 2026-12-08
 
 ### Changed
@@ -153,10 +174,10 @@ Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) princi
 
 ## 0.3.0-alpha - 2026-11-24
 
-XAPI packages are imported through the reader of phil/elearning-packages, courses
-follow each other in learning paths, and one training given in several languages forms a group of equivalent courses. A
-minor version and not a patch: five tables are added, and `Completions` answers the completion of an equivalent course
-and takes `Equivalences` as its second argument.
+xAPI packages are imported through the reader of phil/elearning-packages, courses follow each other in learning paths,
+and one training given in several languages forms a group of equivalent courses. A minor version and not a patch: five
+tables are added, and `Completions` answers the completion of an equivalent course and takes `Equivalences` as its
+second argument.
 
 ### Added
 
