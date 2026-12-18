@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=4a7c44666f323a1cb980cdba74af35cd5b7a2388fe5a7fad9a9583c110773eee -->
+<!-- phil-dev source-sha256=cbccd13920e6016d43a1ace295a3c87c16d5f83959411a2432b3127d634e24c8 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,31 @@
 Tous les changements notables de `phil/courses-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.7.2-alpha - 2026-12-18
+
+### Modifié
+
+- Les dépendances de développement prennent `phil/notifications-bundle` 0.7, la version mineure publiée le 2026-12-16,
+  et aucune plus ancienne.
+- Les dépendances de développement prennent `phil/ux-kit-bundle`, le nouveau nom de `phil/ux-kit`, que les suggestions
+  nomment aussi.
+- Accepte `phil/url` 0.3, la version mineure qu'ouvre sa branche principale, ainsi que 0.2.
+- Les dépendances de développement prennent `phil/commerce-bundle` 0.6, la version mineure qui sort avec lui, et aucune
+  plus ancienne.
+
+### Sécurité
+
+- L'effacement d'un apprenant par `TrainingPrivacy` supprime les assignations faites à lui seul : leur colonne
+  `assignee` le nommait encore, et la tâche suivante de la formation lui redonnait une obligation. Un test lit les
+  lignes brutes des parcours et de la formation après un effacement, avec `AssertsRawErasure` de `phil/privacy-bundle`.
+- Refuse `symfony/security-core` avant la 8.2.2 quand il est installé : le paquet s'en sert à l'exécution quand
+  l'application l'a, et les versions de sécurité de Symfony du 2026-12-16 corrigent les avis sur les versions
+  antérieures, qui ne sont plus acceptées. Les avis corrigés : `symfony/security-core` `CVE-2026-149612`,
+  `CVE-2026-151742` et `CVE-2026-149627`.
+- Les fichiers d'un paquet nommés `.wasm`, `.mov`, `.csv` ou `.srt` restent des téléchargements, en
+  `application/octet-stream` avec `Content-Disposition: attachment`, chacun épinglé par un test : ils sont laissés hors
+  de la table des types servis en ligne à dessein.
 
 ## 0.7.1-alpha - 2026-12-16
 

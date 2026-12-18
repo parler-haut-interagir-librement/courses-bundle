@@ -4,7 +4,7 @@
 composer require phil/courses-bundle
 ```
 
-The package needs PHP 8.5 or later with the `dom`, `libxml`, `mbstring`, `sodium` and `zip` extensions, Symfony 8.2 or
+The package needs PHP 8.5 or later with the `dom`, `libxml`, `mbstring`, `sodium` and `zip` extensions, Symfony 8.2.2 or
 later, and Doctrine DBAL 4.5. Symfony Flex registers the bundle, its configuration and its routes from the recipe;
 without Flex, register it in `config/bundles.php`:
 
@@ -149,7 +149,7 @@ The pages extend `@PhilCourses/layout.html.twig`, or the layout `phil_courses.la
 kit, which the Symfony UX Toolkit installs in the application:
 
 ```sh
-php bin/console ux:install button badge input native-select progress textarea --kit=github.com/parler-haut-interagir-librement/ux-kit
+php bin/console ux:install button badge input native-select progress textarea --kit=github.com/parler-haut-interagir-librement/ux-kit-bundle
 ```
 
 The prices of the catalogues are written as the locale of the request writes them with `ext-intl`, with the decimals

@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=057e1f10adc6fb09b2d606e6ba6627a8adf19eb7dd073a5aabce51e0eba8edc4 -->
+<!-- phil-dev source-sha256=10bbf8c42dfeaf750ba2d0f7a4c9411c32b65a655fe0a33c76aae7b4376aa5c4 -->
 # Installation
 
 ```sh
@@ -6,7 +6,7 @@ composer require phil/courses-bundle
 ```
 
 Le paquet exige PHP 8.5 ou une version plus récente avec les extensions `dom`, `libxml`, `mbstring`, `sodium` et `zip`,
-Symfony 8.2 ou une version plus récente, et Doctrine DBAL 4.5. Symfony Flex enregistre le bundle, sa configuration et
+Symfony 8.2.2 ou une version plus récente, et Doctrine DBAL 4.5. Symfony Flex enregistre le bundle, sa configuration et
 ses routes à partir de la recette ; sans Flex, enregistrez le bundle dans `config/bundles.php` :
 
 ```php
@@ -154,7 +154,7 @@ blocs `title` et `main`. Elles utilisent les recettes `Button`, `Badge`, `Input`
 Symfony UX Toolkit installe dans l'application :
 
 ```sh
-php bin/console ux:install button badge input native-select progress textarea --kit=github.com/parler-haut-interagir-librement/ux-kit
+php bin/console ux:install button badge input native-select progress textarea --kit=github.com/parler-haut-interagir-librement/ux-kit-bundle
 ```
 
 Les prix des catalogues sont écrits comme la locale de la requête les écrit avec `ext-intl`, avec les décimales que

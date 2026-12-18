@@ -6,6 +6,28 @@ All notable changes to `phil/courses-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.7.2-alpha - 2026-12-18
+
+### Changed
+
+- The development requirements take `phil/notifications-bundle` 0.7, the minor version published on 2026-12-16, and no
+  earlier one.
+- The development requirements take `phil/ux-kit-bundle`, the new name of `phil/ux-kit`, which the suggestions name too.
+- Accepts `phil/url` 0.3, the minor version its main branch opens, as well as 0.2.
+- The development requirements take `phil/commerce-bundle` 0.6, the minor version released with it, and no earlier one.
+
+### Security
+
+- The erasure of a learner by `TrainingPrivacy` deletes the assignments made to them alone: their `assignee` column
+  still named them, and the next run of the training gave them an obligation again. A test reads the raw rows of the
+  paths and the training after an erasure, with `AssertsRawErasure` of `phil/privacy-bundle`.
+- Refuses `symfony/security-core` before 8.2.2 when installed: the package runs it when the application has it, and the
+  security releases of Symfony of 2026-12-16 fix the advisories on the earlier versions, which are no longer accepted.
+  The advisories fixed: `symfony/security-core` `CVE-2026-149612`, `CVE-2026-151742` and `CVE-2026-149627`.
+- The files of a package named `.wasm`, `.mov`, `.csv` or `.srt` stay downloads, as `application/octet-stream` with
+  `Content-Disposition: attachment`, each pinned by a test: they are left out of the table of the types served inline
+  on purpose.
+
 ## 0.7.1-alpha - 2026-12-16
 
 ### Changed
