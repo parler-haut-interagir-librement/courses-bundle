@@ -6,6 +6,7 @@ namespace Phil\CoursesBundle\Tests\Functional\App;
 
 use Override;
 use Phil\CoursesBundle\Infrastructure\Doctrine\DbalLearningRecordStore;
+use Phil\DevTools\Testing\Query\QueryCountingMiddleware;
 use Psr\EventDispatcher\EventDispatcherInterface as PsrEventDispatcherInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
@@ -21,7 +22,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * An application as small as the bundle needs: FrameworkBundle with its CSRF protection and the translator in
  * English, DoctrineBundle on SQLite, TwigBundle with the components and the recipes `Button`, `Badge`, `Input`,
- * `NativeSelect`, `Progress` and `Textarea` of the kit, the learner named by the `X-User` header and their units by
+ * `Select`, `Progress` and `Textarea` of the kit, the learner named by the `X-User` header and their units by
  * `X-Units`, a cart that sells the courses, a site at http://localhost whose content origin is
  * http://content.localhost, the pages under `/courses`, the cmi5 endpoints under `/cmi5` and the content under
  * `/content`.
@@ -78,11 +79,11 @@ final class TestKernel extends Kernel
         }
 
         $kit = array_find(
-            [__DIR__.'/../../../../../../phil/packages/ux-kit-bundle', __DIR__.'/../../../../../vendor/phil/ux-kit-bundle'],
+            [__DIR__.'/../../../../ux-kit-bundle', __DIR__.'/../../../../../vendor/phil/ux-kit-bundle'],
             static fn (string $directory): bool => is_file($directory.'/manifest.json'),
         ) ?? __DIR__.'/../../../vendor/phil/ux-kit-bundle';
 
-        foreach (['button' => 'Button', 'badge' => 'Badge', 'input' => 'Input', 'native-select' => 'NativeSelect', 'progress' => 'Progress', 'textarea' => 'Textarea'] as $directory => $recipe) {
+        foreach (['button' => 'Button', 'badge' => 'Badge', 'input' => 'Input', 'select' => 'Select', 'progress' => 'Progress', 'textarea' => 'Textarea'] as $directory => $recipe) {
             if (!copy($kit.'/'.$directory.'/templates/components/'.$recipe.'.html.twig', $target.'/'.$recipe.'.html.twig')) {
                 throw new RuntimeException(\sprintf('The recipe %s of the kit cannot be copied from %s.', $recipe, $kit));
             }
@@ -93,6 +94,7 @@ final class TestKernel extends Kernel
 
     private function configureContainer(ContainerConfigurator $container): void
     {
+        QueryCountingMiddleware::register($container);
         $container->extension('framework', [
             'secret' => 'a test secret of sixteen bytes',
             'test' => true,

@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=cbccd13920e6016d43a1ace295a3c87c16d5f83959411a2432b3127d634e24c8 -->
+<!-- phil-dev source-sha256=d525e792d3544f1e893c06212b8c70b0a5c8a2e4ca58936f160a6dbcbf753771 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,33 @@
 Tous les changements notables de `phil/courses-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.8.0-alpha - 2026-12-22
+
+### Modifié
+
+- **Rupture.** Les pages dessinent la recette `Select` de `phil/ux-kit-bundle` là où elles dessinaient
+  `NativeSelect`, que le kit y a fondue : installer `select` au lieu de `native-select`. Le contrôle est le même
+  `select`, sous le `data-slot` `select`, ses options sous `select-option`.
+- Les dépendances de développement prennent `phil/audit-bundle` 0.4, la version mineure publiée le 2026-12-18, et aucune
+  plus ancienne.
+- Les boutons du plan et des secondes chances prennent les variantes `primary` et `danger` du nouveau Button de
+  `phil/ux-kit-bundle`, qui remplacent `default` et `destructive`.
+- Les dépendances de développement prennent `phil/organizations-bundle` 0.4, la version mineure qui sort avec lui, et
+  aucune plus ancienne.
+- Les dépendances de développement prennent `phil/ux-kit-bundle` 0.10, la version mineure qui sort avec lui, et aucune
+  plus ancienne.
+- La page d'un catalogue lit ensemble les inscriptions et les achèvements de l'apprenant : elle les lisait pour chaque
+  cours. `Completions::completed()` répond pour une liste de cours, et le port `EquivalenceRepository` gagne
+  `memberships()`.
+- Un test tient la page d'un catalogue à son nombre de requêtes, afin qu'aucune requête ne s'ajoute pour chaque ligne.
+  Les dépendances de développement prennent `phil/dev-tools`, dont `QueryBudget` les compte.
+
+### Sécurité
+
+- Refuse `twig/twig` avant la 3.32.1 quand il est installé : la version de sécurité de Twig du 2026-12-21 corrige les
+  avis sur les versions antérieures, qui ne sont plus acceptées. Les avis corrigés : `CVE-2026-156287` (élevé),
+  `CVE-2026-156288`, `CVE-2026-156285` et `CVE-2026-156286`.
 
 ## 0.7.2-alpha - 2026-12-18
 
