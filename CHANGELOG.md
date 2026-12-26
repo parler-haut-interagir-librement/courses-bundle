@@ -6,6 +6,55 @@ All notable changes to `phil/courses-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.9.0-alpha - 2026-12-26
+
+### Changed
+
+- **Break.** The learner is the actor of `courses.training.overdue_manager`, no longer the entry `learner` of its data:
+  a template of the application that wrote `%learner%`, an identifier, writes `%actor%`, their name in the directory.
+  Without a name, the title says “in your team”. It is an ICU message, which needs `ext-intl`.
+- **Breaking**: requires `phil/elearning-packages` 0.3, whose `PackageArchive::read()` takes a second argument,
+  `?int $maxBytes = null`: the archive of a `PackageOpener` of your own adds it.
+- The development requirements take `phil/ux-kit-bundle` 0.11, the minor version released with it, and no earlier one.
+- The development requirements take `phil/organizations-bundle` 0.5, the minor version released with it, and no earlier
+  one.
+- The development requirements take `phil/notifications-bundle` 0.8, the minor version released with it, and no earlier
+  one.
+- Refuses `phil/certificates-bundle` before 0.4, its security release, by a `conflict`.
+
+- `NotificationsTrainingNotifier` and `TrainingController` take the site's time zone as their last argument.
+- Accepts `phil/safe-http` 0.6, the minor version its main branch opens, as well as 0.5.1.
+- The development requirements accept `phil/commerce-bundle` 0.7, the minor version its main branch opens, as well as
+  0.6.
+- The development requirements accept `phil/privacy-bundle` 0.7, the minor version its main branch opens, as well as
+  0.6.
+
+### Fixed
+
+- The due date of an assigned course was shown one day late in the notices, on the learner's page and on the manager's,
+  for a site in UTC or west of it: a course to complete by January 20 read `2027-01-21`, and whoever trusted it was
+  overdue. All three now show the last day to complete the course, in `phil_courses.timezone`, and `Obligation::lastDay()`
+  gives it. When a course becomes overdue does not change. An application that replaced `training.html.twig` or
+  `training_admin.html.twig` shows `status.obligation.lastDay(zone)` in place of `status.obligation.dueAt`.
+- `phil:courses:assign` answers with that last day and the site's time zone, no longer with the midnight after it in UTC.
+
+### Security
+
+- The identifier of an erased learner no longer stays in the overdue notices of who assigned them a course. Those kept
+  before the upgrade go with the purge of the notifications.
+- Refuses `phil/notifications-bundle` before 0.8.0-alpha, its latest security release, when installed; earlier versions
+  are no longer accepted.
+- Requires `phil/elearning-packages` 0.3.0-alpha, its latest security release, at least; earlier versions are no longer
+  accepted. A manifest too large is refused before it is uncompressed, `tincan.xml` included (audit P-41).
+- The files a SCORM manifest names are bounded by `import.limits.references`, 50 000 by default, and what resolving them
+  reads by `import.limits.reference_bytes`, 16 MiB by default (audit P-87).
+- Refuses `phil/audit-bundle` before 0.4.2-alpha, its latest security release, when installed; earlier versions are no
+  longer accepted.
+- A CSV cell that starts with a line feed, or with one of the signs `=`, `+`, `-` and `@` in full width, which some
+  spreadsheets read as the ASCII ones, is written after an apostrophe too: it could run as a formula.
+- Refuses `phil/reporting-bundle` before 0.4.5-alpha, its latest security release, when installed; earlier versions
+  are no longer accepted.
+
 ## 0.8.0-alpha - 2026-12-22
 
 ### Changed

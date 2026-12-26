@@ -167,7 +167,7 @@ final class PhilCoursesBundleTest extends TestCase
         self::assertEquals([new Reference('clock'), '%kernel.secret%', ContentSignatures::TTL], $container->getDefinition(ContentSignatures::class)->getArguments());
         self::assertSame([null, 14_400, false], $container->getDefinition(Cmi5Settings::class)->getArguments());
         self::assertSame('%kernel.secret%', $container->getDefinition(Cmi5Tokens::class)->getArgument(2));
-        self::assertSame([PackageLimits::ARCHIVE_BYTES, PackageLimits::ENTRIES, PackageLimits::ENTRY_BYTES, PackageLimits::TOTAL_BYTES, PackageLimits::RATIO, PackageLimits::MANIFEST_BYTES, PackageLimits::DEPTH, PackageLimits::ITEMS, PackageLimits::MANIFEST_NODES, PackageLimits::MANIFEST_DEPTH], $container->getDefinition(PackageLimits::class)->getArguments());
+        self::assertSame([PackageLimits::ARCHIVE_BYTES, PackageLimits::ENTRIES, PackageLimits::ENTRY_BYTES, PackageLimits::TOTAL_BYTES, PackageLimits::RATIO, PackageLimits::MANIFEST_BYTES, PackageLimits::DEPTH, PackageLimits::ITEMS, PackageLimits::MANIFEST_NODES, PackageLimits::MANIFEST_DEPTH, PackageLimits::REFERENCES, PackageLimits::REFERENCE_BYTES], $container->getDefinition(PackageLimits::class)->getArguments());
         self::assertNull($container->getDefinition(CourseImporter::class)->getArgument(5));
         self::assertTrue($container->getDefinition(PageActivity::class)->hasTag(ActivityType::TAG));
         self::assertTrue($container->getDefinition(Cmi5Activity::class)->hasTag(ActivityType::TAG));
@@ -199,7 +199,7 @@ final class PhilCoursesBundleTest extends TestCase
             'locked_activities' => 'hide',
             'storage' => ['service' => 'app.storage'],
             'content' => ['base_url' => 'https://Content.example.org:8443/files', 'allow_localhost' => true, 'url_ttl' => 900, 'secret' => 'content secret'],
-            'import' => ['language' => 'fr', 'limits' => ['archive_bytes' => 10, 'entries' => 2, 'entry_bytes' => 3, 'total_bytes' => 4, 'ratio' => 5, 'manifest_bytes' => 6, 'depth' => 7, 'items' => 8, 'manifest_nodes' => 9, 'manifest_depth' => 11]],
+            'import' => ['language' => 'fr', 'limits' => ['archive_bytes' => 10, 'entries' => 2, 'entry_bytes' => 3, 'total_bytes' => 4, 'ratio' => 5, 'manifest_bytes' => 6, 'depth' => 7, 'items' => 8, 'manifest_nodes' => 9, 'manifest_depth' => 11, 'references' => 12, 'reference_bytes' => 13]],
             'cmi5' => ['actor_home_page' => 'https://learn.example.org/', 'session_ttl' => 600, 'secret' => 'own', 'allowed_origins' => ['https://units.example.net', 'https://content.example.org:8443'], 'lrs' => 'app.lrs'],
             'audit' => ['segment' => 'learning'],
         ]], ['PhilAuditBundle']);
@@ -215,7 +215,7 @@ final class PhilCoursesBundleTest extends TestCase
         self::assertEquals([new Reference('clock'), 'content secret', 900], $container->getDefinition(ContentSignatures::class)->getArguments());
         self::assertSame(['https://learn.example.org/', 600, true], $container->getDefinition(Cmi5Settings::class)->getArguments());
         self::assertSame('own', $container->getDefinition(Cmi5Tokens::class)->getArgument(2));
-        self::assertSame([10, 2, 3, 4, 5, 6, 7, 8, 9, 11], $container->getDefinition(PackageLimits::class)->getArguments());
+        self::assertSame([10, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13], $container->getDefinition(PackageLimits::class)->getArguments());
         self::assertSame('fr', $container->getDefinition(CourseImporter::class)->getArgument(5));
         self::assertSame(['https://content.example.org:8443', 'https://units.example.net'], $container->getDefinition(Cmi5Controller::class)->getArgument(3));
         self::assertSame(['https://learn.example.org', 'https://learn.example.org'], \array_slice($container->getDefinition(ContentController::class)->getArguments(), 2));
@@ -233,9 +233,9 @@ final class PhilCoursesBundleTest extends TestCase
 
     public function testTheBoundsOfTheOptionsAreInclusive(): void
     {
-        $limits = ['archive_bytes', 'entries', 'entry_bytes', 'total_bytes', 'ratio', 'manifest_bytes', 'depth', 'items', 'manifest_nodes', 'manifest_depth'];
+        $limits = ['archive_bytes', 'entries', 'entry_bytes', 'total_bytes', 'ratio', 'manifest_bytes', 'depth', 'items', 'manifest_nodes', 'manifest_depth', 'references', 'reference_bytes'];
         $ones = $this->load([['import' => ['limits' => array_fill_keys($limits, 1)]]]);
-        self::assertSame(array_fill(0, 10, 1), $ones->getDefinition(PackageLimits::class)->getArguments());
+        self::assertSame(array_fill(0, 12, 1), $ones->getDefinition(PackageLimits::class)->getArguments());
         self::assertSame(64, $this->load([['import' => ['limits' => ['depth' => 64]]]])->getDefinition(PackageLimits::class)->getArgument(6));
 
         foreach ($limits as $limit) {
@@ -557,7 +557,7 @@ final class PhilCoursesBundleTest extends TestCase
         self::assertFalse($container->getDefinition(TrainingPrivacy::class)->getArgument(2));
         self::assertTrue($container->getDefinition(TrainingPrivacy::class)->hasTag(PhilPrivacyBundle::ERASER_TAG));
         self::assertTrue($container->getDefinition(TrainingPrivacy::class)->hasTag(PhilPrivacyBundle::EXPORTER_TAG));
-        self::assertSame(['ROLE_COURSES_MANAGER', '@PhilCourses/layout.html.twig'], \array_slice($container->getDefinition(TrainingController::class)->getArguments(), 5));
+        self::assertEquals(['ROLE_COURSES_MANAGER', '@PhilCourses/layout.html.twig', new Reference('phil_courses.site_zone')], \array_slice($container->getDefinition(TrainingController::class)->getArguments(), 5));
         self::assertEquals(new Reference('security.authorization_checker', ContainerInterface::NULL_ON_INVALID_REFERENCE), $container->getDefinition(TrainingController::class)->getArgument(4));
         self::assertEquals(new Reference('phil_courses.site_zone'), $container->getDefinition(AssignCommand::class)->getArgument(1));
 
@@ -585,12 +585,12 @@ final class PhilCoursesBundleTest extends TestCase
         self::assertSame('app.notifier', (string) $container->getAlias(TrainingNotifier::class));
         self::assertFalse($container->hasDefinition(NotificationsTrainingNotifier::class));
         self::assertTrue($container->getDefinition(TrainingPrivacy::class)->getArgument(2));
-        self::assertSame(['ROLE_HR', 'base.html.twig'], \array_slice($container->getDefinition(TrainingController::class)->getArguments(), 5));
+        self::assertEquals(['ROLE_HR', 'base.html.twig', new Reference('phil_courses.site_zone')], \array_slice($container->getDefinition(TrainingController::class)->getArguments(), 5));
         self::assertEquals(new Reference('app.xapi_reader'), $container->getDefinition(CourseImporter::class)->getArgument(6));
 
         $notified = $this->load([], ['PhilNotificationsBundle']);
         self::assertSame(NotificationsTrainingNotifier::class, (string) $notified->getAlias(TrainingNotifier::class));
-        self::assertEquals([new Reference(Notifications::class)], $notified->getDefinition(NotificationsTrainingNotifier::class)->getArguments());
+        self::assertEquals([new Reference(Notifications::class), new Reference('phil_courses.site_zone')], $notified->getDefinition(NotificationsTrainingNotifier::class)->getArguments());
 
         self::assertFalse($this->load([['training' => ['schedule' => false]]])->hasDefinition(TrainingSchedule::class));
 
@@ -636,16 +636,21 @@ final class PhilCoursesBundleTest extends TestCase
 
     public function testTheNotificationsOfTheTrainingAreTranslatedInBothLanguages(): void
     {
-        $english = require \dirname(__DIR__, 2).'/translations/phil_notifications.en.php';
-        $french = require \dirname(__DIR__, 2).'/translations/phil_notifications.fr.php';
+        $keys = ['en' => [], 'fr' => []];
 
-        self::assertIsArray($english);
-        self::assertIsArray($french);
-        self::assertSame(array_keys($english), array_keys($french));
+        foreach (['en', 'fr'] as $locale) {
+            foreach (['', '+intl-icu'] as $format) {
+                $messages = require \dirname(__DIR__, 2).'/translations/phil_notifications'.$format.'.'.$locale.'.php';
+                self::assertIsArray($messages);
+                $keys[$locale] = [...$keys[$locale], ...array_keys($messages)];
+            }
+        }
+
+        self::assertSame($keys['en'], $keys['fr']);
 
         foreach (array_keys(NotificationsTrainingNotifier::types()) as $type) {
-            self::assertArrayHasKey($type.'.title', $english);
-            self::assertArrayHasKey($type.'.body', $english);
+            self::assertContains($type.'.title', $keys['en']);
+            self::assertContains($type.'.body', $keys['en']);
         }
     }
 

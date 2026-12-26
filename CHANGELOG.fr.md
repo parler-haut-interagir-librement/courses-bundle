@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=d525e792d3544f1e893c06212b8c70b0a5c8a2e4ca58936f160a6dbcbf753771 -->
+<!-- phil-dev source-sha256=dba4f4383dbe7845f4c62c883f5bf99894c165ca731acd3ba73a1d283fd9950a -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,59 @@
 Tous les changements notables de `phil/courses-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.9.0-alpha - 2026-12-26
+
+### Modifié
+
+- **Rupture.** L'apprenant est l'acteur de `courses.training.overdue_manager`, et non plus l'entrée `learner` de ses
+  données : un gabarit de l'application qui écrivait `%learner%`, un identifiant, écrit `%actor%`, son nom dans
+  l'annuaire. Sans nom, le titre dit « dans votre équipe ». C'est un message ICU, qui demande `ext-intl`.
+- **Rupture** : exige `phil/elearning-packages` 0.3, dont `PackageArchive::read()` prend un second argument,
+  `?int $maxBytes = null` : l'archive d'un `PackageOpener` de votre cru l'ajoute.
+- Les dépendances de développement prennent `phil/ux-kit-bundle` 0.11, la version mineure publiée avec elle, et aucune
+  plus ancienne.
+- Les dépendances de développement prennent `phil/organizations-bundle` 0.5, la version mineure qui sort avec lui, et
+  aucune plus ancienne.
+- Les dépendances de développement prennent `phil/notifications-bundle` 0.8, la version mineure qui sort avec lui, et
+  aucune plus ancienne.
+- Refuse `phil/certificates-bundle` avant la 0.4, sa version de sécurité, par un `conflict`.
+
+- `NotificationsTrainingNotifier` et `TrainingController` prennent le fuseau horaire du site comme dernier argument.
+- Accepte `phil/safe-http` 0.6, la version mineure qu'ouvre sa branche principale, ainsi que 0.5.1.
+- Les dépendances de développement acceptent `phil/commerce-bundle` 0.7, la version mineure qu'ouvre sa branche
+  principale, ainsi que 0.6.
+- Les dépendances de développement acceptent `phil/privacy-bundle` 0.7, la version mineure qu'ouvre sa branche
+  principale, ainsi que 0.6.
+
+### Corrigé
+
+- La date d'échéance d'un cours assigné était montrée un jour trop tard dans les avis, sur la page de l'apprenant et sur
+  celle du gestionnaire, pour un site en UTC ou à l'ouest : un cours à terminer le 20 janvier affichait `2027-01-21`, et
+  qui s'y fiait était en retard. Les trois montrent maintenant le dernier jour pour terminer le cours, dans
+  `phil_courses.timezone`, que donne `Obligation::lastDay()`. Le moment où un cours passe en retard ne change pas. Une
+  application qui a remplacé `training.html.twig` ou `training_admin.html.twig` affiche
+  `status.obligation.lastDay(zone)` au lieu de `status.obligation.dueAt`.
+- `phil:courses:assign` répond avec ce dernier jour et le fuseau horaire du site, et non plus avec le minuit suivant en
+  UTC.
+
+### Sécurité
+
+- L'identifiant d'un apprenant effacé ne reste plus dans les avis de retard de la personne qui lui a assigné un cours.
+  Ceux qui étaient déjà gardés partent avec la purge des notifications.
+- Refuse `phil/notifications-bundle` avant la 0.8.0-alpha, sa dernière version de sécurité, quand il est installé ; les
+  versions antérieures ne sont plus acceptées.
+- Exige au moins `phil/elearning-packages` 0.3.0-alpha, sa dernière version de sécurité ; les versions antérieures ne sont
+  plus acceptées. Un manifeste trop gros est refusé avant d'être décompressé, `tincan.xml` compris (audit P-41).
+- Les fichiers qu'un manifeste SCORM nomme sont bornés par `import.limits.references`, 50 000 par défaut, et ce que leur
+  résolution lit par `import.limits.reference_bytes`, 16 Mio par défaut (audit P-87).
+- Refuse `phil/audit-bundle` avant la 0.4.2-alpha, sa dernière version de sécurité, quand il est installé ; les
+  versions antérieures ne sont plus acceptées.
+- Une cellule CSV qui commence par un saut de ligne, ou par l'un des signes `=`, `+`, `-` et `@` en pleine largeur,
+  que certains tableurs lisent comme ceux de l'ASCII, est écrite après une apostrophe elle aussi : elle pouvait
+  s'exécuter comme une formule.
+- Refuse `phil/reporting-bundle` avant la 0.4.5-alpha, sa dernière version de sécurité, quand il est installé ; les
+  versions antérieures ne sont plus acceptées.
 
 ## 0.8.0-alpha - 2026-12-22
 

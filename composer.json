@@ -31,9 +31,9 @@
         "ext-mbstring": "*",
         "ext-sodium": "*",
         "doctrine/dbal": "^4.6",
-        "phil/elearning-packages": "^0.2.2@dev",
+        "phil/elearning-packages": "^0.3@dev",
         "phil/recurrence": "^0.1@dev",
-        "phil/safe-http": "^0.5.1@dev",
+        "phil/safe-http": "^0.5.1@dev || ^0.6@dev",
         "phil/url": "^0.2@dev || ^0.3@dev",
         "psr/clock": "^1.0",
         "psr/event-dispatcher": "^1.0",
@@ -55,17 +55,17 @@
         "ext-zip": "*",
         "doctrine/doctrine-bundle": "^3.4",
         "doctrine/orm": "^3.8",
-        "phil/audit-bundle": "^0.4@dev",
-        "phil/certificates-bundle": "^0.3@dev",
-        "phil/commerce-bundle": "^0.6@dev",
+        "phil/audit-bundle": "^0.4.2@dev",
+        "phil/certificates-bundle": "^0.4@dev",
+        "phil/commerce-bundle": "^0.6@dev || ^0.7@dev",
         "phil/dev-tools": "^0.9@alpha",
         "phil/money": "^0.2@dev",
-        "phil/notifications-bundle": "^0.7@dev",
-        "phil/organizations-bundle": "^0.4@dev",
-        "phil/privacy-bundle": "^0.6@dev",
-        "phil/reporting-bundle": "^0.4@dev",
+        "phil/notifications-bundle": "^0.8@dev",
+        "phil/organizations-bundle": "^0.5@dev",
+        "phil/privacy-bundle": "^0.6@dev || ^0.7@dev",
+        "phil/reporting-bundle": "^0.4.5@dev",
         "phil/slug": "^0.1@dev",
-        "phil/ux-kit-bundle": "^0.10@dev",
+        "phil/ux-kit-bundle": "^0.11@dev",
         "phpunit/phpunit": "^13.4",
         "psr/log": "^3.0",
         "symfony/browser-kit": "^8.2.2",
@@ -89,11 +89,15 @@
         "twig/twig": "^3.32.1"
     },
     "conflict": {
+        "phil/audit-bundle": "<0.4.2",
+        "phil/certificates-bundle": "<0.4",
+        "phil/notifications-bundle": "<0.8",
+        "phil/reporting-bundle": "<0.4.5",
         "symfony/security-core": "<8.2.2",
         "twig/twig": "<3.32.1"
     },
     "suggest": {
-        "ext-intl": "To write the prices of the catalogues as the locale of the request writes them",
+        "ext-intl": "To write the prices of the catalogues as the locale of the request writes them, and for the title of the overdue notice to who assigned a course, an ICU message",
         "doctrine/orm": "For the tables added to the schema the ORM generates",
         "phil/audit-bundle": "To write the second chances asked for, granted, refused and waived to the audit trail",
         "phil/certificates-bundle": "To issue certificates on the completion of a course, answered through its CourseCompletions port",
@@ -128,7 +132,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.8.x-dev"
+            "dev-main": "0.9.x-dev"
         }
     }
 }

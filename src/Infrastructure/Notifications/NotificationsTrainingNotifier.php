@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Phil\CoursesBundle\Infrastructure\Notifications;
 
+use DateTimeZone;
 use Override;
 use Phil\CoursesBundle\Application\Contract\TrainingNotifier;
 use Phil\CoursesBundle\Domain\Model\Obligation;
@@ -13,8 +14,9 @@ use Phil\NotificationsBundle\Domain\ValueObject\SubjectReference;
 
 /**
  * The notifications of the mandatory training through phil/notifications-bundle: the type `courses.training.<notice>`,
- * about the course, with identifiers only — the assignment, the learner, the cycle and the due date, `YYYY-MM-DD` in
- * UTC —, so that no name nor sentence travels in the message.
+ * about the course, with identifiers only — the assignment, the learner, the cycle and, in `due`, the last day to
+ * complete the course, `YYYY-MM-DD` in the site's time zone —, so that no name nor sentence travels in the message. The
+ * learner is the actor of the notice to who assigned the course, and an entry of the data of their own.
  */
 final readonly class NotificationsTrainingNotifier implements TrainingNotifier
 {
@@ -22,22 +24,28 @@ final readonly class NotificationsTrainingNotifier implements TrainingNotifier
 
     public function __construct(
         private Notifications $notifications,
+        private DateTimeZone $zone,
     ) {
     }
 
     #[Override]
     public function notify(TrainingNotice $notice, string $recipient, Obligation $obligation): void
     {
+        // The others go to the learner, whose erasure deletes them. This one stays with who assigned the course: as its
+        // actor, the learner leaves it once erased, which data could not do.
+        $about = TrainingNotice::OverdueManager === $notice;
+
         $this->notifications->send(
             self::PREFIX.$notice->value,
             $recipient,
             new SubjectReference('course', $obligation->course->value),
             [
                 'assignment' => $obligation->assignment->value,
-                'learner' => $obligation->learner->value,
+                ...($about ? [] : ['learner' => $obligation->learner->value]),
                 'cycle' => (string) $obligation->cycle,
-                'due' => $obligation->dueAt->format('Y-m-d'),
+                'due' => $obligation->lastDay($this->zone)->format('Y-m-d'),
             ],
+            $about ? $obligation->learner->value : null,
         );
     }
 
