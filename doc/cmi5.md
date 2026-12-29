@@ -67,7 +67,7 @@ unit sends it as HTTP Basic credentials with each xAPI request.
 |---|---|---|
 | `statements` | `POST`, `PUT` with `statementId` | Checks each statement, keeps it through the learning record store, applies it; `GET` is refused |
 | `activities/state` with `stateId=LMS.LaunchData` | `GET` | The launch data: the context template, the launch mode, the `moveOn`, the mastery score, the launch parameters, the entitlement key; writing it is refused |
-| `activities/state` with another `stateId` | `GET`, `PUT`, `POST`, `DELETE` | The unit's own state documents, 64 KiB each, through the learning record store; a `POST` merges a JSON object into the one kept, at its top level, and answers `400` for any other document |
+| `activities/state` with another `stateId` | `GET`, `PUT`, `POST`, `DELETE` | The unit's own state documents, 64 KiB each, through the learning record store; a `POST` merges a JSON object into the one kept, at its top level, and answers `400` for any other document. On MySQL and MariaDB, a `stateId` that differs from another one kept by final spaces only is answered `400` |
 | `agents/profile` | `GET` | Not found: the platform keeps no learner preferences; writing one is refused |
 | `about` | `GET` | `{"version": ["1.0.3"]}` |
 
@@ -217,6 +217,10 @@ by; their records are those of the registrations of their enrollments, the launc
 | The statements of the store inside the bundle | Exported, each as the JSON it was sent as, with when it was stored | Deleted |
 | The state documents | Exported, by registration, state identifier and the SHA-256 of the activity's IRI, the document as its JSON | Deleted |
 | The notes of the `satisfied` statements issued, by block or course | Exported | Deleted, unless the statements are kept outside the bundle |
+
+An erasure and a request of the unit that runs at the same moment wait for each other: what a session wrote is deleted,
+and what it sends after is refused with `403`, session and token gone. A learner whose enrollment remains can launch the
+unit again, which opens new records.
 
 The erasure runs again without harm. Its report names each table, and the export is empty for a learner without cmi5
 records.

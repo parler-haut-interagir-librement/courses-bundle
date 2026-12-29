@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=203e56f25f45307edf857e2b9e60de391ffe1e135cce15ff2c43fb8171ab63e4 -->
+<!-- phil-dev source-sha256=2c330f8e99d04d59331ce396e43479f9c7f43c2eb5f63fa76d9c27eec5687b8d -->
 # cmi5
 
 Le bundle importe des cours cmi5, lance leurs unités assignables comme l'exige cmi5, et reçoit leurs énoncés par un point
@@ -69,7 +69,7 @@ HTTP Basic avec chaque requête xAPI.
 |---|---|---|
 | `statements` | `POST`, `PUT` avec `statementId` | Vérifie chaque énoncé, le conserve par l'entrepôt de traces d'apprentissage, l'applique ; `GET` est refusé |
 | `activities/state` avec `stateId=LMS.LaunchData` | `GET` | Les données de lancement : le gabarit de contexte, le mode de lancement, le `moveOn`, le score de maîtrise, les paramètres de lancement, la clé d'autorisation ; l'écriture en est refusée |
-| `activities/state` avec un autre `stateId` | `GET`, `PUT`, `POST`, `DELETE` | Les propres documents d'état de l'unité, 64 Kio chacun, par l'entrepôt de traces d'apprentissage ; un `POST` fusionne un objet JSON dans celui qui est conservé, au premier niveau seulement, et répond `400` pour tout autre document |
+| `activities/state` avec un autre `stateId` | `GET`, `PUT`, `POST`, `DELETE` | Les propres documents d'état de l'unité, 64 Kio chacun, par l'entrepôt de traces d'apprentissage ; un `POST` fusionne un objet JSON dans celui qui est conservé, au premier niveau seulement, et répond `400` pour tout autre document. Sur MySQL et MariaDB, un `stateId` qui ne diffère d'un autre déjà gardé que par des espaces finales reçoit `400` |
 | `agents/profile` | `GET` | Introuvable : la plateforme ne garde aucune préférence d'apprenant ; l'écriture en est refusée |
 | `about` | `GET` | `{"version": ["1.0.3"]}` |
 
@@ -224,6 +224,10 @@ lequel les cours le connaissent ; ses données sont celles des enregistrements (
 | Les énoncés de l'entrepôt à l'intérieur du bundle | Exportés, chacun sous la forme du JSON envoyé, avec le moment où il a été conservé | Supprimés |
 | Les documents d'état | Exportés, par enregistrement, identifiant d'état et SHA-256 de l'IRI de l'activité, le document sous forme de JSON | Supprimés |
 | Les notes des énoncés `satisfied` émis, par bloc ou par cours | Exportées | Supprimées, sauf si les énoncés sont conservés hors du bundle |
+
+Un effacement et une requête de l'unité au même moment s'attendent l'un l'autre : ce qu'une session a écrit est supprimé,
+et ce qu'elle envoie ensuite est refusé par `403`, sa session et son jeton n'étant plus là. Un apprenant dont
+l'inscription demeure peut relancer l'unité, ce qui ouvre de nouveaux enregistrements.
 
 L'effacement peut être relancé sans dommage. Son rapport nomme chaque table, et l'exportation est vide pour un apprenant
 sans enregistrement cmi5.

@@ -13,6 +13,7 @@ use Phil\CoursesBundle\Application\Xapi\StatementBatch;
 use Phil\CoursesBundle\Application\Xapi\XapiStatements;
 use Phil\CoursesBundle\Domain\Cmi5\Cmi5Iri;
 use Phil\CoursesBundle\Domain\Exception\CoursesException;
+use Phil\CoursesBundle\Domain\Exception\InvalidCourse;
 use Phil\CoursesBundle\Domain\Exception\RecordStoreUnavailable;
 use Phil\CoursesBundle\Domain\Exception\StatementRefused;
 use Phil\CoursesBundle\Domain\Model\LaunchSession;
@@ -131,7 +132,7 @@ final readonly class Cmi5Controller
                 $xapi = $this->xapi->context($session);
 
                 return $this->matches($request, $xapi->activityIri, $xapi->registration, $xapi->homePage, $xapi->learner)
-                    ? $this->document($request, $xapi->activityIri, $xapi->registration, $request->query->getString('stateId'))
+                    ? $this->document($request, $session, $xapi->activityIri, $xapi->registration, $request->query->getString('stateId'))
                     : $this->error($request, Response::HTTP_FORBIDDEN, 'The state belongs to the activity, agent and registration of the session.');
             }
 
@@ -152,7 +153,7 @@ final readonly class Cmi5Controller
                 : $this->error($request, Response::HTTP_FORBIDDEN, "The launch data is the platform's to write.");
         }
 
-        return $this->document($request, $context->activityIri, $context->registration, $stateId);
+        return $this->document($request, $session, $context->activityIri, $context->registration, $stateId);
     }
 
     public function agentProfile(Request $request): Response
@@ -168,7 +169,7 @@ final readonly class Cmi5Controller
             : $this->error($request, Response::HTTP_FORBIDDEN, "The learner preferences are the platform's to write.");
     }
 
-    private function document(Request $request, string $activityIri, string $registration, string $stateId): Response
+    private function document(Request $request, LaunchSession $session, string $activityIri, string $registration, string $stateId): Response
     {
         if ('' === $stateId || \strlen($stateId) > 190) {
             return $this->error($request, Response::HTTP_BAD_REQUEST, 'A state is named by a "stateId" of 1 to 190 bytes.');
@@ -206,7 +207,13 @@ final readonly class Cmi5Controller
             }
         }
 
-        $this->store->saveState($activityIri, $registration, $stateId, $document);
+        try {
+            $this->store->saveState($activityIri, $registration, $stateId, $document, $session->id->value);
+        } catch (InvalidCourse $invalidCourse) {
+            return $this->error($request, Response::HTTP_BAD_REQUEST, $invalidCourse->getMessage());
+        } catch (StatementRefused $statementRefused) {
+            return $this->error($request, Response::HTTP_FORBIDDEN, $statementRefused->getMessage());
+        }
 
         return $this->answer($request, new Response('', Response::HTTP_NO_CONTENT));
     }

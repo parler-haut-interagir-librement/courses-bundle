@@ -7,6 +7,7 @@ use Phil\CoursesBundle\Application\Training\Transcripts;
 use Phil\CoursesBundle\Infrastructure\Doctrine\CourseTables;
 use Phil\CoursesBundle\Infrastructure\Doctrine\DbalCatalogueRepository;
 use Phil\CoursesBundle\Infrastructure\Doctrine\DbalLearningPathRepository;
+use Phil\CoursesBundle\Infrastructure\Doctrine\DbalLearningRecordStore;
 use Phil\CoursesBundle\Infrastructure\Doctrine\DbalScormAttemptRepository;
 
 /*
@@ -25,7 +26,7 @@ return [
             'CastString' => ['ignoreSourceCodeByRegex' => ['.*\\(string\\) stream_get_contents\\(.*']],
             // Past the five hundredth target the loop only reads the rest of the outline: a `continue` there names none
             // either, so the answer is the same and only the walk is longer.
-            'Break_' => ['ignore' => [ScormRuntime::class.'::targets::313']],
+            'Break_' => ['ignore' => [ScormRuntime::class.'::targets::328']],
             // Twig and the CSRF tokens are installed together in the tests: the pages are wired with both, and the `||`
             // that skips them when either is missing reads as `&&` there.
             'LogicalOr' => ['ignoreSourceCodeByRegex' => ['.*!class_exists\\(Environment::class\\) \\|\\| !interface_exists\\(CsrfTokenManagerInterface::class\\).*']],
@@ -35,11 +36,10 @@ return [
             // is `false`, and the walk and the holding blocks only need the keys.
             'TrueValue' => ['ignore' => [
                 // The learner of an obligation is a column of its primary key, which the schema makes not null.
-                CourseTables::class.'::tables::329',
-                // The learner of a catalogue obligation is a column of its primary key too.
-                CourseTables::class.'::tables::335',
+                CourseTables::class.'::tables::343',
             ], 'ignoreSourceCodeByRegex' => [
-                '.*self::column\\(\'(activity_hash|state_id)\'.*',
+                '.*self::column\\(\'activity_hash\'.*',
+                '.*self::exact\\(\'(id|attempt_id|state_id)\'.*',
                 '.*\\$(seen|holding)\\[\\$block\\] = true;.*',
                 // The activities with an ended attempt are read by their keys: the value only marks them.
                 '.*\\$activities\\[\\$attempt->activity->value\\] = true;.*',
@@ -48,6 +48,9 @@ return [
             ]],
             // The configuration refuses a service and a remote store together: the first one named is the only one.
             'Coalesce' => ['ignoreSourceCodeByRegex' => ['.*\\$config\\[\'cmi5\'\\]\\[\'lrs\'\\] \\?\\? self::remoteStore.*']],
+            // SQLite locks no row: `forUpdate()` is empty there, and tests/Integration shows the locks on the servers.
+            'Concat' => ['ignoreSourceCodeByRegex' => ['.*\\$this->(rows->)?forUpdate\\(\\).*']],
+            'ConcatOperandRemoval' => ['ignoreSourceCodeByRegex' => ['.*\\$this->(rows->)?forUpdate\\(\\).*']],
             // The driver gives text for a text column: the cast is for the types only.
             'UnwrapArrayMap' => ['ignoreSourceCodeByRegex' => ['.*array_map\\(Rows::text\\(\\.\\.\\.\\), \\$this->connection->fetchFirstColumn\\(\'SELECT subject_id.*']],
             // The store never reads the body of an answer: the media types bound what the client buffers, not what it returns.
@@ -128,12 +131,16 @@ return [
             // Symfony's data gives two digits to a currency it does not know, as the test sets them apart.
             'LogicalAnd' => ['ignoreSourceCodeByRegex' => ['.*class_exists\\(Currencies::class\\) && Currencies::exists.*']],
             'ReturnRemoval' => ['ignore' => [
-                DbalScormAttemptRepository::class.'::ofEnrollments::94',
+                DbalScormAttemptRepository::class.'::ofEnrollments::91',
                 // A transcript holds none of no course, and the query of an empty list reads none either.
                 Transcripts::class.'::holdsAny::91',
-                DbalLearningPathRepository::class.'::openEnrollmentsWith::144',
+                DbalLearningPathRepository::class.'::openEnrollmentsWith::151',
                 // No unit asks for the public catalogues only; the query of the units reads them by the same test.
-                DbalCatalogueRepository::class.'::shownTo::77',
+                DbalCatalogueRepository::class.'::shownTo::79',
+                // The state just inserted would be updated with the same document and the same moment.
+                DbalLearningRecordStore::class.'::saveState::81',
+                // No registration has nothing to erase, and the queries of an empty list remove nothing either.
+                DbalLearningRecordStore::class.'::erase::162',
             ]],
             'UnwrapArrayValues' => ['ignoreSourceCodeByRegex' => [
                 // The keys of the courses kept are never read: they are counted, searched and saved as a list.

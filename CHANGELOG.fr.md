@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=dba4f4383dbe7845f4c62c883f5bf99894c165ca731acd3ba73a1d283fd9950a -->
+<!-- phil-dev source-sha256=39e7ea11074f231d171fe985821a67214de19db7b95e3807e382c0056b81e3b7 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,63 @@
 Tous les changements notables de `phil/courses-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.10.0-alpha - 2026-12-29
+
+**À la mise à niveau** : sur MySQL et MariaDB, exécutez la migration que le prochain `doctrine:migrations:diff` écrit,
+ou les instructions de `CourseTables::upgrade()`, qui amènent les identifiants à `utf8mb4_bin` et gardent chaque ligne ;
+elle s'arrête si deux documents d'état d'une activité ne diffèrent que par des espaces finales. Ce que la collation
+avait confondu reste à réparer. Voir [Mise à niveau depuis 0.9](doc/fr/installation.md#mise-à-niveau-depuis-09). Sur
+PostgreSQL, il n'y a rien à exécuter.
+
+Les ports des entrepôts ont changé, ce qui touche une application qui a le sien : `LearningRecordStore::store()` et
+`saveState()` reçoivent la session de lancement qui écrit, et `LaunchSessionRepository::add()`,
+`ScormAttemptRepository::add()` et `LearningPathRepository::addEnrollment()` gardent ce qui est nouveau, `save()` et
+`saveEnrollment()` ne changeant que ce qui est là.
+
+Les index uniques sont déjà là sous les mêmes noms sur MySQL et PostgreSQL. Si une migration qui les retirait a été
+exécutée sur MySQL, supprimez les doublons écrits depuis, puis le prochain diff les rajoute. Sur SQLite, le prochain diff, ou `CourseTables::upgrade()`, écrit une migration qui reconstruit les tables avec
+leurs lignes ; d'ici là, les anciennes contraintes refusent toujours les doublons.
+
+### Sécurité
+
+- Une requête en cours pendant l'effacement des données d'un apprenant ne les réécrit plus : un énoncé, un document
+  d'état ou une validation SCORM verrouille sa session ou sa tentative, attend l'effacement ou le fait attendre, et est
+  refusé une fois sa session ou sa tentative supprimée ; un lancement ne ramène plus la session qu'il ferme, ni la fin
+  d'un parcours une inscription effacée. Relancez l'effacement des apprenants déjà effacés dont une session a pu être
+  ouverte à ce moment.
+- Sur MySQL et MariaDB, `ann` ne reçoit plus les inscriptions, la progression, les obligations et le relevé d'`Ann`, et
+  exporter ou effacer les données de l'une n'atteint plus celles de l'autre : ces colonnes ne fixaient aucune collation
+  et confondaient la casse et les accents. `CourseTables` donne la collation `utf8mb4_bin` aux apprenants, aux personnes
+  et aux groupes à qui un cours est assigné, à qui l'a assigné et à qui a décidé d'une nouvelle chance, et
+  `CourseTables::upgrade()` modifie les tables déjà là.
+- Sur MySQL et MariaDB, le catalogue de l'unité `Sales` n'est plus montré aux membres d'une unité `sales`, et le document
+  d'état `bookmark` d'une activité ne remplace plus son document `Bookmark` : même cause, même collation.
+- Les assignations, les unités et les documents d'état ne sont jamais lus sous un identifiant qui ne diffère que par des
+  espaces finales, que `utf8mb4_bin` ignore : garder le second de deux documents d'état pareils lance `InvalidCourse`,
+  répondu par `400`, et laisse le premier tel quel.
+- La documentation montrait comment créer les tables sans l'ORM sans donner la plateforme à `CourseTables::configure()`,
+  ce qui laissait chaque identifiant dans la collation du serveur, ceux des tentatives SCORM compris.
+  `CourseTables::upgrade()` corrige aussi ces tables.
+- Refuse `phil/commerce-bundle` avant la 0.8 : sur MySQL et MariaDB, ces versions prenaient l'une pour l'autre deux
+  commandes dont les numéros diffèrent par la casse. Exécutez sa migration sur MySQL et MariaDB.
+- Refuse `phil/notifications-bundle` avant la 0.9.0-alpha, sa dernière version de sécurité, quand il est installé ;
+  les versions antérieures ne sont plus acceptées.
+
+### Modifié
+
+- Les dépendances de développement prennent `phil/organizations-bundle` 0.6, la version mineure qu'ouvre sa branche
+  principale, et aucune plus ancienne.
+- Les dépendances de développement prennent `phil/notifications-bundle` 0.9, la version mineure qui sort avec lui, et
+  aucune plus ancienne.
+
+### Corrigé
+
+- Deux requêtes qui écrivent en même temps le même nouveau document d'état n'échouent plus : le dernier est gardé.
+- `doctrine:migrations:diff` n'écrit plus de migration qui retire les index uniques qui empêchent d'écrire deux fois une
+  inscription à un cours ou à un parcours, un enregistrement cmi5, une tentative SCORM ou la langue d'un cours
+  équivalent, `uniq_phil_course_*` : chaque diff après le premier le faisait, et cette migration les enlevait sur MySQL
+  et échouait sur PostgreSQL. Les tables les déclarent maintenant comme des index uniques, ce que Doctrine relit.
 
 ## 0.9.0-alpha - 2026-12-26
 

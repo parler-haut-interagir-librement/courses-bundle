@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace Phil\CoursesBundle\Tests\Unit\Infrastructure;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ColumnEditor;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Index\IndexedColumn;
+use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
 use Phil\CoursesBundle\Domain\ValueObject\ActivityId;
@@ -32,6 +37,14 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SchemaListener::class)]
 final class SchemaTest extends TestCase
 {
+    /** The columns compared byte by byte, in the order of the tables. */
+    private const array EXACT = [
+        'phil_course_enrollment.learner', 'phil_course_retry.decided_by', 'phil_course_state.state_id', 'phil_course_scorm_attempt.id',
+        'phil_course_scorm_attempt.enrollment_id', 'phil_course_scorm_attempt.activity_id', 'phil_course_scorm_data.attempt_id',
+        'phil_course_assignment.assignee', 'phil_course_assignment.assigned_by', 'phil_course_obligation.learner', 'phil_course_transcript.learner',
+        'phil_course_path_enrollment.learner', 'phil_course_catalogue.unit',
+    ];
+
     public function testEachColumnHasItsTypeItsLengthAndWhetherItIsRequired(): void
     {
         $tables = [];
@@ -75,49 +88,109 @@ final class SchemaTest extends TestCase
     public function testTheKeysAndIndexesServeTheQueries(): void
     {
         $schema = CourseTables::configure(Schema::editor()->create());
-        $indexes = static fn (Table $table): array => array_values(array_map(static fn (Index $index): string => $index->getObjectName()->toString().'('.implode(',', array_map(static fn (IndexedColumn $column): string => $column->getColumnName()->toString(), $index->getIndexedColumns())).')', array_filter($table->getIndexes(), static fn (Index $index): bool => 'primary' !== $index->getObjectName()->toString())));
+        $indexes = static fn (Table $table): array => array_values(array_map(static fn (Index $index): string => (IndexType::UNIQUE === $index->getType() ? 'unique ' : '').$index->getObjectName()->toString().'('.implode(',', array_map(static fn (IndexedColumn $column): string => $column->getColumnName()->toString(), $index->getIndexedColumns())).')', array_filter($table->getIndexes(), static fn (Index $index): bool => 'primary' !== $index->getObjectName()->toString())));
 
         self::assertSame(['idx_phil_course_created(created_at)'], $indexes($schema->getTable(CourseTables::COURSE)));
         self::assertSame(['idx_phil_course_module_course(course_id,position)'], $indexes($schema->getTable(CourseTables::MODULE)));
         self::assertSame(['idx_phil_course_block_course(course_id,parent_id,position)'], $indexes($schema->getTable(CourseTables::BLOCK)));
         self::assertSame(['idx_phil_course_activity_course(course_id,module_id,position)'], $indexes($schema->getTable(CourseTables::ACTIVITY)));
-        self::assertSame(['idx_phil_course_enrollment_learner(learner)'], $indexes($schema->getTable(CourseTables::ENROLLMENT)));
+        self::assertSame(['unique uniq_phil_course_enrollment(course_id,learner)', 'unique uniq_phil_course_registration(registration)', 'idx_phil_course_enrollment_learner(learner)'], $indexes($schema->getTable(CourseTables::ENROLLMENT)));
         self::assertSame(['idx_phil_course_retry_pending(decision,requested_at)', 'idx_phil_course_retry_enrollment(enrollment_id,activity_id)'], $indexes($schema->getTable(CourseTables::RETRY)));
         self::assertSame(['idx_phil_course_cmi5_session_open(enrollment_id,activity_id,state)'], $indexes($schema->getTable(CourseTables::SESSION)));
         self::assertSame(['idx_phil_course_statement_registration(registration,stored_at)'], $indexes($schema->getTable(CourseTables::STATEMENT)));
-        self::assertCount(2, $schema->getTable(CourseTables::ENROLLMENT)->getUniqueConstraints());
         self::assertSame(['enrollment_id', 'activity_id'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), $schema->getTable(CourseTables::PROGRESS)->getPrimaryKeyConstraint()?->getColumnNames() ?? []));
         self::assertSame(['enrollment_id', 'subject_id'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), $schema->getTable(CourseTables::SATISFACTION)->getPrimaryKeyConstraint()?->getColumnNames() ?? []));
         self::assertSame(['activity_hash', 'registration', 'state_id'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), $schema->getTable(CourseTables::STATE)->getPrimaryKeyConstraint()?->getColumnNames() ?? []));
-        self::assertSame([], $indexes($schema->getTable(CourseTables::SCORM_ATTEMPT)));
-        self::assertSame(['enrollment_id', 'activity_id', 'number'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), array_first($schema->getTable(CourseTables::SCORM_ATTEMPT)->getUniqueConstraints())?->getColumnNames() ?? []));
+        self::assertSame(['unique uniq_phil_course_scorm_attempt(enrollment_id,activity_id,number)'], $indexes($schema->getTable(CourseTables::SCORM_ATTEMPT)));
         self::assertSame(['attempt_id'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), $schema->getTable(CourseTables::SCORM_DATA)->getPrimaryKeyConstraint()?->getColumnNames() ?? []));
         self::assertSame(['idx_phil_course_path_created(created_at)'], $indexes($schema->getTable(CourseTables::PATH)));
         self::assertSame(['idx_phil_course_path_step_course(course_id)'], $indexes($schema->getTable(CourseTables::PATH_STEP)));
         self::assertSame(['path_id', 'course_id'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), $schema->getTable(CourseTables::PATH_STEP)->getPrimaryKeyConstraint()?->getColumnNames() ?? []));
-        self::assertSame(['idx_phil_course_path_enrollment_learner(learner,completed_at)'], $indexes($schema->getTable(CourseTables::PATH_ENROLLMENT)));
-        self::assertSame(['path_id', 'learner'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), array_first($schema->getTable(CourseTables::PATH_ENROLLMENT)->getUniqueConstraints())?->getColumnNames() ?? []));
+        self::assertSame(['unique uniq_phil_course_path_enrollment(path_id,learner)', 'idx_phil_course_path_enrollment_learner(learner,completed_at)'], $indexes($schema->getTable(CourseTables::PATH_ENROLLMENT)));
         self::assertSame(['idx_phil_course_equivalence_title(title)'], $indexes($schema->getTable(CourseTables::EQUIVALENCE)));
-        self::assertSame([], $indexes($schema->getTable(CourseTables::EQUIVALENT)));
+        self::assertSame(['unique uniq_phil_course_equivalent_language(group_id,language)'], $indexes($schema->getTable(CourseTables::EQUIVALENT)));
         self::assertSame(['course_id'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), $schema->getTable(CourseTables::EQUIVALENT)->getPrimaryKeyConstraint()?->getColumnNames() ?? []));
-        self::assertSame(['group_id', 'language'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), array_first($schema->getTable(CourseTables::EQUIVALENT)->getUniqueConstraints())?->getColumnNames() ?? []));
         self::assertSame(['idx_phil_course_catalogue_audience(audience,unit)', 'idx_phil_course_catalogue_title(title)'], $indexes($schema->getTable(CourseTables::CATALOGUE)));
         self::assertSame(['idx_phil_course_catalogue_entry_course(course_id)'], $indexes($schema->getTable(CourseTables::CATALOGUE_ENTRY)));
         self::assertSame(['catalogue_id', 'course_id'], array_map(static fn (UnqualifiedName $column): string => $column->toString(), $schema->getTable(CourseTables::CATALOGUE_ENTRY)->getPrimaryKeyConstraint()?->getColumnNames() ?? []));
     }
 
-    public function testTheKeysOfTheScormTablesCompareBytesOnMySql(): void
+    public function testTheIdentifiersCompareBytesOnMySql(): void
     {
-        $collations = static fn (?AbstractPlatform $platform): array => array_map(
-            static fn (Column $column): ?string => $column->getCollation(),
-            array_filter(CourseTables::configure(Schema::editor()->create(), $platform)->getTable(CourseTables::SCORM_ATTEMPT)->getColumns(), static fn (Column $column): bool => str_ends_with($column->getObjectName()->toString(), 'id')),
-        );
+        $exact = static function (?AbstractPlatform $platform): array {
+            $columns = [];
 
-        self::assertSame(['utf8mb4_bin', 'utf8mb4_bin', 'utf8mb4_bin'], array_values($collations(new MySQLPlatform())));
-        self::assertSame('utf8mb4', CourseTables::configure(Schema::editor()->create(), new MySQLPlatform())->getTable(CourseTables::SCORM_DATA)->getColumn('attempt_id')->getCharset());
-        self::assertSame([null, null, null], array_values($collations(new PostgreSQLPlatform())));
-        self::assertSame([null, null, null], array_values($collations(null)));
-        self::assertNull(CourseTables::configure(Schema::editor()->create(), new MySQLPlatform())->getTable(CourseTables::ENROLLMENT)->getColumn('id')->getCollation());
+            foreach (CourseTables::configure(Schema::editor()->create(), $platform)->getTables() as $table) {
+                foreach ($table->getColumns() as $column) {
+                    if (null !== $column->getCollation() || null !== $column->getCharset()) {
+                        $columns[] = $table->getObjectName()->toString().'.'.$column->getObjectName()->toString().' '.$column->getCharset().' '.$column->getCollation();
+                    }
+                }
+            }
+
+            return $columns;
+        };
+
+        self::assertSame(array_map(static fn (string $column): string => $column.' utf8mb4 utf8mb4_bin', self::EXACT), $exact(new MySQLPlatform()));
+        self::assertSame([], $exact(new PostgreSQLPlatform()));
+        self::assertSame([], $exact(null));
+    }
+
+    /**
+     * The tables as MySQL reads them back from the version before, without a server.
+     */
+    public function testTheUpgradeBringsTheIdentifiersOfAnEarlierSchemaToBytesOnMySqlAndChangesNothingElse(): void
+    {
+        $platform = new MySQLPlatform();
+        $tables = [];
+
+        foreach (CourseTables::configure(Schema::editor()->create())->getTables() as $table) {
+            $editor = $table->edit();
+
+            foreach ($table->getColumns() as $column) {
+                if (Types::STRING === $column->getTypeName()) {
+                    $editor->modifyColumn($column->getObjectName(), static function (ColumnEditor $current): void {
+                        $current->setCharset('utf8mb4')->setCollation('utf8mb4_0900_ai_ci');
+                    });
+                }
+            }
+
+            $tables[$table->getObjectName()->toString()] = $editor->create();
+        }
+
+        // A comment of the application on a column stays on it.
+        $tables[CourseTables::CATALOGUE] = $tables[CourseTables::CATALOGUE]->edit()->modifyColumnByUnquotedName('unit', static function (ColumnEditor $current): void {
+            $current->setComment('ours');
+        })->create();
+
+        $manager = self::createStub(AbstractSchemaManager::class);
+        $manager->method('tablesExist')->willReturn(true);
+        $manager->method('introspectTableByUnquotedName')->willReturnCallback(static function (string $name) use (&$tables): Table {
+            return $tables[$name];
+        });
+        $manager->method('createComparator')->willReturn(Store::sqlite()->createSchemaManager()->createComparator());
+        $connection = self::createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($platform);
+        $connection->method('createSchemaManager')->willReturn($manager);
+
+        self::assertSame([
+            'ALTER TABLE phil_course_enrollment CHANGE learner learner VARCHAR(190) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`',
+            'ALTER TABLE phil_course_retry CHANGE decided_by decided_by VARCHAR(190) CHARACTER SET utf8mb4 DEFAULT NULL COLLATE `utf8mb4_bin`',
+            'ALTER TABLE phil_course_state CHANGE state_id state_id VARCHAR(190) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`',
+            'ALTER TABLE phil_course_scorm_attempt CHANGE id id VARCHAR(36) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`, CHANGE enrollment_id enrollment_id VARCHAR(36) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`, CHANGE activity_id activity_id VARCHAR(36) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`',
+            'ALTER TABLE phil_course_scorm_data CHANGE attempt_id attempt_id VARCHAR(36) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`',
+            'ALTER TABLE phil_course_assignment CHANGE assignee assignee VARCHAR(190) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`, CHANGE assigned_by assigned_by VARCHAR(190) CHARACTER SET utf8mb4 DEFAULT NULL COLLATE `utf8mb4_bin`',
+            'ALTER TABLE phil_course_obligation CHANGE learner learner VARCHAR(190) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`',
+            'ALTER TABLE phil_course_transcript CHANGE learner learner VARCHAR(190) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`',
+            'ALTER TABLE phil_course_path_enrollment CHANGE learner learner VARCHAR(190) CHARACTER SET utf8mb4 NOT NULL COLLATE `utf8mb4_bin`',
+            "ALTER TABLE phil_course_catalogue CHANGE unit unit VARCHAR(128) CHARACTER SET utf8mb4 DEFAULT NULL COLLATE `utf8mb4_bin` COMMENT 'ours'",
+        ], CourseTables::upgrade($connection));
+
+        foreach (CourseTables::configure(Schema::editor()->create(), $platform)->getTables() as $table) {
+            $tables[$table->getObjectName()->toString()] = $table;
+        }
+
+        self::assertSame([], CourseTables::upgrade($connection));
     }
 
     public function testATableTheSchemaHasIsLeftAsItIs(): void

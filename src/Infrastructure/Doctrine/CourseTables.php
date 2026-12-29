@@ -8,11 +8,12 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ColumnEditor;
 use Doctrine\DBAL\Schema\Index;
+use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
-use Doctrine\DBAL\Schema\UniqueConstraint;
 use Doctrine\DBAL\Types\Types;
 use Phil\CoursesBundle\Domain\Equivalence\LanguageTag;
 use Phil\CoursesBundle\Domain\Model\Catalogue;
@@ -34,9 +35,9 @@ use Phil\CoursesBundle\Domain\ValueObject\LearnerId;
  * language in them; `phil_course_catalogue` and `phil_course_catalogue_entry`, the catalogues and the courses each
  * offers. Moments are kept in UTC.
  *
- * The keys of the SCORM tables compare byte by byte: on MySQL and MariaDB they are stored in `utf8mb4` with the
- * `utf8mb4_bin` collation, where a server's default would read two identifiers differing by case as one; PostgreSQL
- * and SQLite compare bytes already, and their columns keep the default.
+ * The identifiers of the people, the units, the state documents and the SCORM attempts compare byte by byte: on MySQL
+ * and MariaDB they are stored in `utf8mb4` with the `utf8mb4_bin` collation, where a server's default would take the
+ * learner `Ann` for `ann`; PostgreSQL and SQLite compare bytes already, and their columns keep the default.
  */
 final class CourseTables
 {
@@ -117,8 +118,9 @@ final class CourseTables
 
     /**
      * The statements that bring the tables of a connection up to date: the tables it lacks created, the columns and
-     * indexes a table lacks added — nullable, so the rows already kept stay valid —, nothing changed or dropped. Run
-     * once more, they are none. With the ORM, `doctrine:migrations:diff` writes the same changes.
+     * indexes a table lacks added — nullable, so the rows already kept stay valid —, and, on MySQL and MariaDB, the
+     * identifiers brought to `utf8mb4_bin`; nothing else changed, nothing dropped. Run once more, they are none. With
+     * the ORM, `doctrine:migrations:diff` writes the same changes.
      *
      * @return list<string>
      */
@@ -140,8 +142,14 @@ final class CourseTables
             $editor = $existing->edit();
 
             foreach ($table->getColumns() as $column) {
-                if (!$existing->hasColumn($column->getObjectName()->toString())) {
+                $columnName = $column->getObjectName()->toString();
+
+                if (!$existing->hasColumn($columnName)) {
                     $editor->addColumn($column);
+                } elseif (null !== $column->getCollation() && $column->getCollation() !== $existing->getColumn($columnName)->getCollation()) {
+                    $editor->modifyColumn($column->getObjectName(), static function (ColumnEditor $current) use ($column): void {
+                        $current->setCharset($column->getCharset())->setCollation($column->getCollation());
+                    });
                 }
             }
 
@@ -219,13 +227,13 @@ final class CourseTables
             self::ENROLLMENT => Table::editor()->setUnquotedName(self::ENROLLMENT)
                 ->addColumn(self::id('id'))
                 ->addColumn(self::id('course_id'))
-                ->addColumn(self::column('learner', Types::STRING, true, LearnerId::MAX_LENGTH))
+                ->addColumn(self::exact('learner', true, LearnerId::MAX_LENGTH, $binary))
                 ->addColumn(self::id('registration'))
                 ->addColumn(self::column('enrolled_at', Types::DATETIME_UTC_IMMUTABLE, true))
                 ->addColumn(self::column('completed_at', Types::DATETIME_UTC_IMMUTABLE, false))
                 ->addPrimaryKeyConstraint(self::primary('id'))
-                ->addUniqueConstraint(self::unique('uniq_phil_course_enrollment', 'course_id', 'learner'))
-                ->addUniqueConstraint(self::unique('uniq_phil_course_registration', 'registration'))
+                ->addIndex(self::unique('uniq_phil_course_enrollment', 'course_id', 'learner'))
+                ->addIndex(self::unique('uniq_phil_course_registration', 'registration'))
                 ->addIndex(self::index('idx_phil_course_enrollment_learner', 'learner'))
                 ->create(),
             self::PROGRESS => Table::editor()->setUnquotedName(self::PROGRESS)
@@ -257,7 +265,7 @@ final class CourseTables
                 ->addColumn(self::column('decision', Types::STRING, true, 16))
                 ->addColumn(self::column('requested_at', Types::DATETIME_UTC_IMMUTABLE, true))
                 ->addColumn(self::column('decided_at', Types::DATETIME_UTC_IMMUTABLE, false))
-                ->addColumn(self::column('decided_by', Types::STRING, false, 190))
+                ->addColumn(self::exact('decided_by', false, 190, $binary))
                 ->addColumn(self::column('note', Types::TEXT, false))
                 ->addPrimaryKeyConstraint(self::primary('id'))
                 ->addIndex(self::index('idx_phil_course_retry_pending', 'decision', 'requested_at'))
@@ -286,15 +294,15 @@ final class CourseTables
             self::STATE => Table::editor()->setUnquotedName(self::STATE)
                 ->addColumn(self::column('activity_hash', Types::STRING, true, 64)->edit()->setFixed(true)->create())
                 ->addColumn(self::id('registration'))
-                ->addColumn(self::column('state_id', Types::STRING, true, 190))
+                ->addColumn(self::exact('state_id', true, 190, $binary))
                 ->addColumn(self::column('document', Types::TEXT, true))
                 ->addColumn(self::column('updated_at', Types::DATETIME_UTC_IMMUTABLE, true))
                 ->addPrimaryKeyConstraint(self::primary('activity_hash', 'registration', 'state_id'))
                 ->create(),
             self::SCORM_ATTEMPT => Table::editor()->setUnquotedName(self::SCORM_ATTEMPT)
-                ->addColumn(self::key('id', $binary))
-                ->addColumn(self::key('enrollment_id', $binary))
-                ->addColumn(self::key('activity_id', $binary))
+                ->addColumn(self::exact('id', true, 36, $binary))
+                ->addColumn(self::exact('enrollment_id', true, 36, $binary))
+                ->addColumn(self::exact('activity_id', true, 36, $binary))
                 ->addColumn(self::column('number', Types::INTEGER, true))
                 ->addColumn(self::column('version', Types::STRING, true, 8))
                 ->addColumn(self::column('state', Types::STRING, true, 16))
@@ -309,10 +317,10 @@ final class CourseTables
                 ->addColumn(self::column('elapsed', Types::INTEGER, false))
                 ->addColumn(self::column('session_opened_at', Types::DATETIME_UTC_IMMUTABLE, false))
                 ->addPrimaryKeyConstraint(self::primary('id'))
-                ->addUniqueConstraint(self::unique('uniq_phil_course_scorm_attempt', 'enrollment_id', 'activity_id', 'number'))
+                ->addIndex(self::unique('uniq_phil_course_scorm_attempt', 'enrollment_id', 'activity_id', 'number'))
                 ->create(),
             self::SCORM_DATA => Table::editor()->setUnquotedName(self::SCORM_DATA)
-                ->addColumn(self::key('attempt_id', $binary))
+                ->addColumn(self::exact('attempt_id', true, 36, $binary))
                 ->addColumn(self::column('data', Types::TEXT, true, self::SCORM_DATA_BYTES))
                 ->addColumn(self::column('updated_at', Types::DATETIME_UTC_IMMUTABLE, true))
                 ->addPrimaryKeyConstraint(self::primary('attempt_id'))
@@ -321,10 +329,10 @@ final class CourseTables
                 ->addColumn(self::id('id'))
                 ->addColumn(self::id('course_id'))
                 ->addColumn(self::column('kind', Types::STRING, true, 16))
-                ->addColumn(self::column('assignee', Types::STRING, true, LearnerId::MAX_LENGTH))
+                ->addColumn(self::exact('assignee', true, LearnerId::MAX_LENGTH, $binary))
                 ->addColumn(self::column('due_at', Types::DATETIME_UTC_IMMUTABLE, true))
                 ->addColumn(self::column('renew_months', Types::INTEGER, false))
-                ->addColumn(self::column('assigned_by', Types::STRING, false, LearnerId::MAX_LENGTH))
+                ->addColumn(self::exact('assigned_by', false, LearnerId::MAX_LENGTH, $binary))
                 ->addColumn(self::column('assigned_at', Types::DATETIME_UTC_IMMUTABLE, true))
                 ->addPrimaryKeyConstraint(self::primary('id'))
                 ->addIndex(self::index('idx_phil_course_assignment_course', 'course_id', 'assigned_at'))
@@ -332,7 +340,7 @@ final class CourseTables
                 ->create(),
             self::OBLIGATION => Table::editor()->setUnquotedName(self::OBLIGATION)
                 ->addColumn(self::id('assignment_id'))
-                ->addColumn(self::column('learner', Types::STRING, true, LearnerId::MAX_LENGTH))
+                ->addColumn(self::exact('learner', true, LearnerId::MAX_LENGTH, $binary))
                 ->addColumn(self::id('course_id'))
                 ->addColumn(self::column('cycle', Types::INTEGER, true))
                 ->addColumn(self::column('due_at', Types::DATETIME_UTC_IMMUTABLE, true))
@@ -347,7 +355,7 @@ final class CourseTables
                 ->create(),
             self::TRANSCRIPT => Table::editor()->setUnquotedName(self::TRANSCRIPT)
                 ->addColumn(self::id('id'))
-                ->addColumn(self::column('learner', Types::STRING, true, LearnerId::MAX_LENGTH))
+                ->addColumn(self::exact('learner', true, LearnerId::MAX_LENGTH, $binary))
                 ->addColumn(self::id('course_id'))
                 ->addColumn(self::column('course_title', Types::STRING, true, 255))
                 ->addColumn(self::column('completed_at', Types::DATETIME_UTC_IMMUTABLE, true))
@@ -385,11 +393,11 @@ final class CourseTables
             self::PATH_ENROLLMENT => Table::editor()->setUnquotedName(self::PATH_ENROLLMENT)
                 ->addColumn(self::id('id'))
                 ->addColumn(self::id('path_id'))
-                ->addColumn(self::column('learner', Types::STRING, true, LearnerId::MAX_LENGTH))
+                ->addColumn(self::exact('learner', true, LearnerId::MAX_LENGTH, $binary))
                 ->addColumn(self::column('enrolled_at', Types::DATETIME_UTC_IMMUTABLE, true))
                 ->addColumn(self::column('completed_at', Types::DATETIME_UTC_IMMUTABLE, false))
                 ->addPrimaryKeyConstraint(self::primary('id'))
-                ->addUniqueConstraint(self::unique('uniq_phil_course_path_enrollment', 'path_id', 'learner'))
+                ->addIndex(self::unique('uniq_phil_course_path_enrollment', 'path_id', 'learner'))
                 ->addIndex(self::index('idx_phil_course_path_enrollment_learner', 'learner', 'completed_at'))
                 ->create(),
             self::EQUIVALENCE => Table::editor()->setUnquotedName(self::EQUIVALENCE)
@@ -404,14 +412,14 @@ final class CourseTables
                 ->addColumn(self::id('group_id'))
                 ->addColumn(self::column('language', Types::STRING, true, LanguageTag::MAX_LENGTH))
                 ->addPrimaryKeyConstraint(self::primary('course_id'))
-                ->addUniqueConstraint(self::unique('uniq_phil_course_equivalent_language', 'group_id', 'language'))
+                ->addIndex(self::unique('uniq_phil_course_equivalent_language', 'group_id', 'language'))
                 ->create(),
             self::CATALOGUE => Table::editor()->setUnquotedName(self::CATALOGUE)
                 ->addColumn(self::id('id'))
                 ->addColumn(self::column('title', Types::STRING, true, 255))
                 ->addColumn(self::column('description', Types::TEXT, true))
                 ->addColumn(self::column('audience', Types::STRING, true, 16))
-                ->addColumn(self::column('unit', Types::STRING, false, Catalogue::UNIT_LENGTH))
+                ->addColumn(self::exact('unit', false, Catalogue::UNIT_LENGTH, $binary))
                 ->addColumn(self::column('created_at', Types::DATETIME_UTC_IMMUTABLE, true))
                 ->addPrimaryKeyConstraint(self::primary('id'))
                 ->addIndex(self::index('idx_phil_course_catalogue_audience', 'audience', 'unit'))
@@ -432,19 +440,16 @@ final class CourseTables
     }
 
     /**
-     * An identifier of 36 characters that compares byte by byte.
+     * A text that compares byte by byte.
      *
      * @param non-empty-string $name
+     * @param positive-int     $length
      */
-    private static function key(string $name, bool $binary): Column
+    private static function exact(string $name, bool $required, int $length, bool $binary): Column
     {
-        $column = Column::editor()->setUnquotedName($name)->setTypeName(Types::STRING)->setLength(36)->setNotNull(true);
+        $column = self::column($name, Types::STRING, $required, $length);
 
-        if ($binary) {
-            $column->setCharset('utf8mb4')->setCollation('utf8mb4_bin');
-        }
-
-        return $column->create();
+        return $binary ? $column->edit()->setCharset('utf8mb4')->setCollation('utf8mb4_bin')->create() : $column;
     }
 
     /**
@@ -483,12 +488,14 @@ final class CourseTables
     }
 
     /**
+     * An index rather than a constraint, which Doctrine reads back as an index: every diff would then drop it.
+     *
      * @param non-empty-string $name
      * @param non-empty-string $column
      * @param non-empty-string ...$columns
      */
-    private static function unique(string $name, string $column, string ...$columns): UniqueConstraint
+    private static function unique(string $name, string $column, string ...$columns): Index
     {
-        return UniqueConstraint::editor()->setUnquotedName($name)->setUnquotedColumnNames($column, ...$columns)->create();
+        return Index::editor()->setUnquotedName($name)->setUnquotedColumnNames($column, ...$columns)->setType(IndexType::UNIQUE)->create();
     }
 }
