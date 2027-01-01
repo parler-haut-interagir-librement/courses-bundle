@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=39e7ea11074f231d171fe985821a67214de19db7b95e3807e382c0056b81e3b7 -->
+<!-- phil-dev source-sha256=7311243d772b0fdad01572f80d9bab12a1b6ece2d5fc1e25bdc7838a94dd8ab7 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,79 @@
 Tous les changements notables de `phil/courses-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.11.0-alpha - 2027-01-01
+
+**À la mise à niveau** : exécutez la migration que le prochain `doctrine:migrations:diff` écrit, ou les instructions de
+`CourseTables::upgrade()`, avant le nouveau code, qui lit deux nouvelles colonnes et une nouvelle table ; chaque ligne
+est gardée. Refaites ensuite l'effacement des personnes déjà effacées : leurs inscriptions sont encore là. Une
+application qui a son propre entrepôt, un `CourseCheckout` ou un gabarit par-dessus le relevé a d'autres étapes à suivre.
+Voir [Mise à niveau depuis 0.10](doc/fr/installation.md#mise-à-niveau-depuis-010).
+
+### Sécurité
+
+- Avec `phil/privacy-bundle`, le module `courses_enrollments` donne les inscriptions, la progression et les demandes de
+  seconde chance d'un apprenant dans une demande d'accès, et les supprime à l'effacement, qui les laissait. Le nom de qui
+  a décidé une demande en part aussi. Voir [Vie privée](doc/fr/course-model.md#vie-privée).
+- Un avis de formation encore en file est abandonné à sa livraison si l'apprenant a été effacé, a terminé le cours ou a
+  commencé un autre cycle : il réécrivait son identifiant après un effacement. Exige `phil/notifications-bundle` 0.10
+  quand il est installé.
+- Une activité SCORM ne donne aucun essai au-delà de sa limite : fermer la page du dernier avant sa fin, puis relancer
+  l'activité, comptait l'échec et commençait quand même une autre tentative.
+
+### Ajouté
+
+- `content`, `cmi5` et `scorm` acceptent `previous_secrets` : après un changement de secret, les adresses et les jetons
+  signés sous un ancien tiennent jusqu'à leur expiration, au lieu de couper les sessions en cours. Voir
+  [Changer un secret](doc/fr/security.md#changer-un-secret).
+- `phil_courses_amount()`, la fonction Twig qui écrit un montant de crédits selon la langue.
+
+### Corrigé
+
+- La fin d'une session SCORM qui n'a pas pu être envoyée est renvoyée, comme la page le dit : toute seule, au retour du
+  réseau et quand l'apprenant quitte la page. Le résultat était perdu. Une réponse qui n'est pas celle du point de
+  terminaison, comme une page de connexion, ne passe plus pour une progression enregistrée, et une validation de plus de
+  60 000 octets avec des accents est envoyée.
+- Deux requêtes qui mettent fin en même temps à la même session SCORM comptent un seul échec, et une validation en
+  retard ne la rouvre plus : la seconde est refusée. Un `ScormAttemptRepository` propre à l'application fait de même
+  avec `ScormAttempt::follows()`.
+- Un cours terminé pendant l'exécution de la formation reste terminé : le rappel de cette exécution effaçait
+  l'achèvement et sa date de renouvellement, puis annonçait un retard.
+- Un renouvellement n'oublie plus le travail qu'un apprenant a recommencé sous une autre assignation du même cours, et un
+  achèvement plus récent que celui qui échoit remplit le nouveau cycle.
+- Un avis de formation dont l'envoi échoue part à l'exécution suivante, et n'arrête plus l'exécution pour les apprenants
+  d'après ; d'ici là, l'exécution finit en échec.
+- Le rappel du dernier jour suit le jour du fuseau du site, aussi quand l'heure change.
+- Un cours terminé de nouveau après son renouvellement est un autre achèvement pour `phil/certificates-bundle` : il
+  reçoit son propre certificat, au lieu de l'ancien avec son ancienne date.
+- Un fichier de résultats importé de nouveau ne compte plus ses échecs deux fois : chaque ligne déjà importée est
+  laissée, et la commande dit combien. Les fichiers importés avant cette version ne sont pas connus.
+- `phil:courses:import-results` refuse un fichier dont la première ligne n'a pas `learner`, `item` ou `status`, ou nomme
+  une colonne deux fois, avant d'inscrire qui que ce soit.
+- Un cours se vend une unité à la fois : une commande en facturait plusieurs, et inscrivait son acheteur une seule fois.
+  Exige `phil/commerce-bundle` 0.9 quand il est installé.
+- La page du relevé montre le jour de chaque achèvement dans le fuseau du site, le même dans son `datetime`, et écrit les
+  crédits selon la langue.
+- La documentation dit ce qu'un groupe dissous et un changement de `ceu_hours` font à ce qui précède.
+- La documentation installe les recettes du kit une à la fois, et dit que `symfony/http-client` est nécessaire : sa
+  commande en nommait plusieurs, ce que `ux:install` refuse.
+- Un numéro de page trop grand pour un entier dans l'adresse, `?page=99999999999999999999`, se lit de nouveau comme la
+  page la plus lointaine : le Serializer de Symfony 8.2.3 le refuse, et la première page s'affichait.
+
+### Modifié
+
+- **Rupture** : `EnrollmentRepository` gagne `restart()`, `removeOf()`, `claimImport()` et `releaseImport()`, et perd
+  `removeProgresses()` ; `RetryRequestRepository` gagne `ofEnrollments()` et `forgetDecider()` ; `AssignmentRepository`
+  gagne `claimNotices()` et `returnNotices()`, et son `replaceObligation()` refuse un rappel sur une obligation terminée,
+  et un renouvellement sur une qui ne l'est pas.
+- **Rupture** : `Enrollments::renew()` dit s'il a rouvert l'inscription, et laisse telle quelle celle qui n'est pas
+  terminée.
+- `phil:courses:training` échoue, et `RunTrainingHandler` lève une exception, quand un avis n'a pas pu partir.
+- Les dépendances de développement prennent `phil/certificates-bundle` 0.5, sa dernière version de sécurité, et aucune
+  antérieure.
+- Refuse `phil/certificates-bundle` avant la 0.5, sa dernière version de sécurité, quand il est installé.
+- Les dépendances de développement acceptent `phil/audit-bundle` 0.5, la version mineure qu'ouvre sa branche
+  principale, en plus de la 0.4.
 
 ## 0.10.0-alpha - 2026-12-29
 

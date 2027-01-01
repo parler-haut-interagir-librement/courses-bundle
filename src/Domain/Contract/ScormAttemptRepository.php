@@ -16,14 +16,16 @@ use Phil\CoursesBundle\Domain\ValueObject\ScormAttemptId;
 interface ScormAttemptRepository
 {
     /**
-     * Keeps an attempt that begins.
+     * Keeps an attempt that begins; nothing is kept once its enrollment is erased.
      */
     public function add(ScormAttempt $attempt): void;
 
     /**
      * Keeps what changed in an attempt.
      *
-     * @throws AttemptRefused when the attempt was erased meanwhile: it stays erased
+     * @throws AttemptRefused when the attempt was erased meanwhile: it stays erased; or when another request ended its
+     *                        session or opened the next one meanwhile, as `ScormAttempt::follows()` tells: what that
+     *                        request kept stays
      */
     public function save(ScormAttempt $attempt): void;
 
